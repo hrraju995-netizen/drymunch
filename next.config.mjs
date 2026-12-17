@@ -1,5 +1,3 @@
-import path from "node:path";
-
 const buildRemotePatterns = () => {
   const patterns = [
     {
@@ -74,27 +72,6 @@ const nextConfig = {
   },
   images: {
     remotePatterns: buildRemotePatterns(),
-  },
-  turbopack: {
-    rules: {
-      "*.css": {
-        condition: {
-          all: [
-            { not: "foreign" },
-            { not: { path: /\.module\.css$/ } },
-          ],
-        },
-        loaders: [
-          {
-            loader: "@tailwindcss/turbopack",
-            options: {
-              base: path.resolve(process.cwd(), "src"),
-            },
-          },
-        ],
-        as: "*.css",
-      },
-    },
   },
 };
 
