@@ -4,6 +4,11 @@ const buildRemotePatterns = () => {
   const patterns = [
     {
       protocol: "https",
+      hostname: "api.drymunch.com",
+      pathname: "/**",
+    },
+    {
+      protocol: "https",
       hostname: "dashboard.drymunch.com",
       pathname: "/**",
     },
