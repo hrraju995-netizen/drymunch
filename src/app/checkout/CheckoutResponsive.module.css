@@ -1,0 +1,116 @@
+/* =========================================
+   CHECKOUT RESPONSIVE LAYOUT
+   Desktop design remains unchanged.
+========================================= */
+
+.page {
+  min-width: 0;
+}
+
+/* Mobile and Tablet ordering */
+.summary {
+  min-width: 0;
+  order: 1;
+}
+
+.forms {
+  min-width: 0;
+  order: 2;
+}
+
+/* Mobile sticky order bar */
+.mobileOrderBar {
+  display: none;
+}
+
+/* =========================================
+   TABLET: 768px - 1023px
+========================================= */
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .page {
+    padding-top: 28px;
+    padding-bottom: 120px;
+  }
+
+  .summary,
+  .forms {
+    width: 100%;
+  }
+
+  .summary {
+    margin-bottom: 0;
+  }
+
+  .mobileOrderBar {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    background: #FAF9F5;
+    border-top: 1px solid #e6e2d8;
+    padding: 10px 20px calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 16px rgba(18, 41, 17, 0.08);
+  }
+}
+
+/* =========================================
+   MOBILE: 0px - 767px
+========================================= */
+
+@media (max-width: 767px) {
+  .page {
+    padding-top: 14px;
+    padding-bottom: 24px;
+    overflow-x: clip;
+  }
+
+  /* Single mobile OTP field override so dots stay centered and full-width */
+  .page :global(input.mobile-otp-input) {
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    padding: 0 12px !important;
+    text-align: center !important;
+    letter-spacing: 0.25em !important;
+  }
+
+  /* Mobile sticky order bar right above bottom nav */
+ .mobileOrderBar {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    z-index: 30;
+    background: #FAF9F5;
+    border-top: 1px solid #e6e2d8;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 16px rgba(18, 41, 17, 0.08);
+  }
+}
+
+/* Very small phones */
+@media (max-width: 360px) {
+  .page {
+    padding-bottom: 130px;
+  }
+
+  .page :global(input[inputmode="numeric"]:not(.mobile-otp-input)) {
+    width: 27px;
+    height: 33px;
+  }
+
+  .mobileOrderInner {
+    gap: 7px;
+  }
+
+  .mobileOrderInner button {
+    font-size: 10px;
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+}
