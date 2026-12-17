@@ -189,7 +189,7 @@ class SiteSettingService
                     'title_template' => '%s | Dry Munch Bangladesh',
                     'meta_description' => 'Order premium sub-zero freeze-dried Rajshahi mango, Barishal guava, Bogura banana, and superfood fruits across Bangladesh. 98%+ nutrition preserved, zero sugar added.',
                     'meta_keywords' => 'freeze dried fruits bangladesh, dry munch, rajshahi mango freeze dried, healthy snacks dhaka, sugar free dried fruit',
-                    'canonical_base_url' => 'http://localhost:3000',
+                    'canonical_base_url' => 'https://drymunch.com',
                     'og_image_url' => '/mainLogo.png',
                     'google_site_verification' => '',
                     'bing_site_verification' => '',

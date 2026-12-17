@@ -19,6 +19,7 @@ import { CartProvider } from "@/context/CartContext";
 import { SiteConfigProvider } from "@/context/SiteConfigContext";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1").replace(/\/+$/, "");
+const DEFAULT_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://drymunch.com").replace(/\/+$/, "");
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,9 +56,9 @@ async function fetchSiteConfigSafe() {
 
 function safeMetadataBase(rawUrl) {
   try {
-    return new URL(rawUrl || "http://localhost:3000");
+    return new URL(rawUrl || DEFAULT_SITE_URL);
   } catch {
-    return new URL("http://localhost:3000");
+    return new URL(DEFAULT_SITE_URL);
   }
 }
 
@@ -66,7 +67,7 @@ export async function generateMetadata() {
   const seo = cfg?.seo || {};
   const pixels = cfg?.pixels || {};
   const faviconUrl = cfg?.header?.navbar?.favicon_url || seo.favicon_url || "";
-  const baseUrl = seo.canonical_base_url || "http://localhost:3000";
+  const baseUrl = seo.canonical_base_url || DEFAULT_SITE_URL;
 
   const otherMeta = {};
   if (pixels.meta_domain_verification) {
@@ -110,7 +111,7 @@ export default async function RootLayout({ children }) {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: seo.organization_name || "Dry Munch Ltd.",
-    url: seo.canonical_base_url || "http://localhost:3000",
+    url: seo.canonical_base_url || DEFAULT_SITE_URL,
     email: seo.organization_email || "concierge@drymunch.com",
     telephone: seo.organization_phone || "+880 1711-234567",
   };
