@@ -164,6 +164,7 @@
     <div class="dm-tab-panel" data-tab-panel="sms">
         <div class="card">
             <h2>SMS &amp; WhatsApp OTP Gateway</h2>
+            <p class="help-text" style="margin-bottom:14px;">Customer mobile verification via SMS OTP or WhatsApp OTP is mandatory before an order can be placed. At least one channel must remain enabled.</p>
             <form method="POST" action="{{ route('admin.integrations.sms.save') }}">
                 @csrf
                 <div class="form-row">

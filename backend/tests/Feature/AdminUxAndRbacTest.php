@@ -168,6 +168,7 @@ class AdminUxAndRbacTest extends TestCase
             'address' => ['street' => 'Gulshan Ave', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Gulshan', 'post_code' => '1212'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01755667788'),
             'items' => [['product_slug' => 'rajshahi-amrapali-mango', 'weight' => '250g', 'quantity' => 1]],
         ])->assertStatus(201);
 

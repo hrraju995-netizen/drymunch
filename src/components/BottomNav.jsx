@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/context/CartContext";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 import navIcon1 from "./../asset/icon/bottom-nav-1.png";
 import navIcon2 from "./../asset/icon/bottom-nav-2.png";
@@ -49,6 +50,19 @@ const bottomNavItems = [
 const BottomNav = () => {
   const pathname = usePathname();
   const { totalCount } = useCart();
+  const { config } = useSiteConfig();
+  const dynamicItems = Array.isArray(config?.header?.navbar?.bottom_nav)
+    ? config.header.navbar.bottom_nav
+    : [];
+  const itemsToRender = bottomNavItems.map((base, idx) => {
+    const ov = dynamicItems[idx];
+    if (!ov) return base;
+    return {
+      ...base,
+      label: ov.label || base.label,
+      href: ov.href || base.href,
+    };
+  });
 
   return (
     <nav
@@ -56,7 +70,7 @@ const BottomNav = () => {
       className="fixed bottom-0 inset-x-0 z-50 md:hidden bg-[#FAF9F5]/95 backdrop-blur-xs border-t border-[#E6E2D8] font-jakarta shadow-[0_-4px_16px_rgba(18,41,17,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="grid grid-cols-5 items-center h-16 px-1">
-        {bottomNavItems.map((item) => {
+        {itemsToRender.map((item) => {
           const isActive =
             item.href === "/"
               ? pathname === "/"

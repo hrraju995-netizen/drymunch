@@ -2,7 +2,7 @@
 
 import React from "react";
 import { microNutrientData } from "./../data/microNutrientData";
-import { DEFAULT_SITE_CONFIG, useSiteConfig } from "../context/SiteConfigContext";
+import { useSiteConfig } from "../context/SiteConfigContext";
 
 const getSunDriedTextStyle = (tone) => {
   if (tone === "danger") {
@@ -27,13 +27,21 @@ const renderMultilineText = (text = "") => {
 const MicroNutrientDensity = ({ data = microNutrientData }) => {
   const { config, loaded } = useSiteConfig();
   const sec = config?.sections?.home?.micronutrient || {};
-  const defSec = DEFAULT_SITE_CONFIG.sections.home.micronutrient;
   const sc = config?.theme?.section_colors || {};
 
   if (loaded && sec.enabled === false) return null;
 
-  const isCustomHeading = loaded && sec.heading && sec.heading !== defSec.heading;
-  const isCustomDesc = loaded && sec.description && sec.description !== defSec.description;
+  const isCustomHeading = loaded && Boolean(sec.heading);
+  const isCustomDesc = loaded && Boolean(sec.description);
+  const calloutTitle = loaded && sec.callout_title ? sec.callout_title : data.moistureCallout.title;
+  const calloutDesc = loaded && sec.callout ? sec.callout : data.moistureCallout.description;
+  const colNutrient = loaded && sec.col_nutrient ? sec.col_nutrient : data.columns.nutrient;
+  const colRaw = loaded && sec.col_raw ? sec.col_raw : data.columns.raw;
+  const colSun = loaded && sec.col_sun ? sec.col_sun : data.columns.sunDried;
+  const colFreeze = loaded && sec.col_freeze ? sec.col_freeze : data.columns.freezeDried;
+  const resolvedRows = loaded && Array.isArray(sec.rows) && sec.rows.length > 0
+    ? sec.rows.map((row, idx) => ({ ...row, id: row.id || `row-${idx}` }))
+    : data.rows;
   const bgOverride = sc.micronutrient_bg && sc.micronutrient_bg.toUpperCase() !== "#FAF9F5" ? sc.micronutrient_bg : undefined;
 
   return (
@@ -96,10 +104,10 @@ const MicroNutrientDensity = ({ data = microNutrientData }) => {
 
                 <div className="flex flex-col leading-snug min-w-0">
                   <span className="text-xs sm:text-[13px] font-bold text-[#122911]">
-                    {data.moistureCallout.title}
+                    {calloutTitle}
                   </span>
                   <span className="text-[10.5px] sm:text-[11px] text-[#6A6F68] mt-0.5 leading-relaxed">
-                    {loaded && sec.callout && sec.callout !== defSec.callout ? sec.callout : data.moistureCallout.description}
+                    {calloutDesc}
                   </span>
                 </div>
               </div>
@@ -117,22 +125,22 @@ const MicroNutrientDensity = ({ data = microNutrientData }) => {
                   <thead>
                     <tr className="border-b border-[#E6E2D8]">
                       <th className="py-2.5 sm:py-3 px-2.5 sm:px-3.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.07em] sm:tracking-[0.08em] text-[#6E736C] bg-[#EFECE5] rounded-tl-xl">
-                        {data.columns.nutrient}
+                        {colNutrient}
                       </th>
                       <th className="py-2.5 sm:py-3 px-2.5 sm:px-3.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.07em] sm:tracking-[0.08em] text-[#6E736C] bg-[#EFECE5]">
-                        {renderMultilineText(data.columns.raw)}
+                        {renderMultilineText(colRaw)}
                       </th>
                       <th className="py-2.5 sm:py-3 px-2.5 sm:px-3.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.07em] sm:tracking-[0.08em] text-[#7A7E78] bg-[#F4F2EC]">
-                        {renderMultilineText(data.columns.sunDried)}
+                        {renderMultilineText(colSun)}
                       </th>
                       <th className="py-2.5 sm:py-3 px-3 sm:px-4 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.07em] sm:tracking-[0.08em] text-white bg-[#122911] rounded-tr-xl">
-                        {renderMultilineText(data.columns.freezeDried)}
+                        {renderMultilineText(colFreeze)}
                       </th>
                     </tr>
                   </thead>
 
                   <tbody className="divide-y divide-[#EAE6DC] text-[11px] sm:text-[13px]">
-                    {data.rows.map((row) => (
+                    {resolvedRows.map((row) => (
                       <tr
                         key={row.id}
                         className="hover:bg-white/60 transition-colors duration-150"

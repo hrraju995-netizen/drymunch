@@ -28,6 +28,8 @@ const CustomerReview = ({ data = customerReviewsData }) => {
 
   if (loaded && sec.enabled === false) return null;
 
+  const maxItems = Math.max(1, Number(sec.max_items) || 6);
+  const visibleReviews = reviews.slice(0, maxItems);
   const bgOverride = sc.reviews_bg && sc.reviews_bg.toUpperCase() !== "#FAF9F5" ? sc.reviews_bg : undefined;
 
   return (
@@ -51,9 +53,9 @@ const CustomerReview = ({ data = customerReviewsData }) => {
           </p>
         </div>
 
-        {/* 3 Customer Review Cards */}
+        {/* Customer Review Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 lg:gap-6 items-stretch">
-          {reviews.map((review) => (
+          {visibleReviews.map((review) => (
             <CustomerReviewCard key={review.id} review={review} />
           ))}
         </div>

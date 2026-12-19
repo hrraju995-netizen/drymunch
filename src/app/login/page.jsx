@@ -6,10 +6,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 const LoginPage = ({ onLoginSuccess }) => {
   const router = useRouter();
   const { user, login, forgotPassword } = useAuth();
+  const { config } = useSiteConfig();
+  const otherCfg = config?.pages?.other || {};
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -82,13 +85,13 @@ const LoginPage = ({ onLoginSuccess }) => {
           {/* Top Eyebrow & Heading */}
           <div className="text-center mb-5 sm:mb-7">
             <p className="text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#8B5E2B] mb-1.5 sm:mb-2">
-              WELCOME BACK TO DRY MUNCH
+              {otherCfg.login_eyebrow || "WELCOME BACK TO DRY MUNCH"}
             </p>
             <h1 className="font-playfair text-[28px] sm:text-4xl font-bold text-[#122911] leading-tight tracking-tight mb-1.5">
-              Sign In to Your Account
+              {otherCfg.login_heading || "Sign In to Your Account"}
             </h1>
             <p className="text-xs sm:text-[13px] text-[#5C635A] leading-relaxed">
-              Access your harvest orders, saved items, and faster checkout.
+              {otherCfg.login_subtitle || "Access your harvest orders, saved items, and faster checkout."}
             </p>
           </div>
 
@@ -170,7 +173,7 @@ const LoginPage = ({ onLoginSuccess }) => {
                   className="w-3.5 h-3.5 rounded accent-[#122911] cursor-pointer"
                 />
                 <span className="text-[11px] text-[#5C635A] font-medium">
-                  Keep me signed in on this device
+                  {otherCfg.login_remember_label || "Keep me signed in on this device"}
                 </span>
               </label>
 
@@ -180,7 +183,7 @@ const LoginPage = ({ onLoginSuccess }) => {
                 disabled={isSubmitting}
                 className="w-full h-11 rounded-xl bg-[#122911] hover:bg-[#1B3B19] disabled:opacity-60 text-white text-xs sm:text-[13px] font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
               >
-                <span>{isSubmitting ? "Signing In..." : "Sign In"}</span>
+                <span>{isSubmitting ? "Signing In..." : (otherCfg.login_btn_label || "Sign In")}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -188,12 +191,12 @@ const LoginPage = ({ onLoginSuccess }) => {
             {/* Footer Switch to Signup */}
             <div className="mt-5 pt-4 border-t border-[#F2EFE7] text-center">
               <p className="text-xs text-[#5C635A]">
-                New to Dry Munch?{" "}
+                {otherCfg.login_switch_text || "New to Dry Munch?"}{" "}
                 <Link
                   href="/signup"
                   className="font-bold text-[#122911] hover:text-[#2E7D32] underline underline-offset-2"
                 >
-                  Create an Account
+                  {otherCfg.login_switch_cta || "Create an Account"}
                 </Link>
               </p>
             </div>
@@ -202,7 +205,7 @@ const LoginPage = ({ onLoginSuccess }) => {
           {/* Trust Note */}
           <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-[#7A7E78]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D32] shrink-0" />
-            <span>Protected Login • Instant Order Tracking</span>
+            <span>{otherCfg.login_trust_note || "Protected Login • Instant Order Tracking"}</span>
           </div>
         </div>
       </div>

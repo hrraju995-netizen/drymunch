@@ -68,6 +68,8 @@ export const DEFAULT_SITE_CONFIG = {
       guarantee_badge: "100% Preservative Free Guarantee",
       search_placeholder: "Search freeze-dried mango, guava, banana, superfoods...",
       help_orders_label: "Help & Orders",
+      help_orders_hours: "9 AM - 10 PM",
+      cart_label: "Cart",
       nav_items: [
         { label: "Home", href: "/" },
         { label: "Shop Superfoods", href: "/category" },
@@ -76,12 +78,25 @@ export const DEFAULT_SITE_CONFIG = {
         { label: "Our Story", href: "/our-story" },
         { label: "Contact Us", href: "/contact" },
       ],
+      bottom_nav: [
+        { id: "home", label: "Home", href: "/" },
+        { id: "products", label: "Products", href: "/category" },
+        { id: "nutrition", label: "Nutrition", href: "/nutrition-science" },
+        { id: "cart", label: "Cart", href: "/cart" },
+        { id: "orders", label: "Orders", href: "/help-orders" },
+      ],
     },
   },
   footer: {
     brand_description:
       "Bangladesh's premier single-origin sub-zero freeze-dried superfood brand. Retaining 98%+ vitamins and authentic Bengal flavor without preservatives.",
     badges: ["BSTI Certified", "100% Halal Verified"],
+    col2_heading: "8 Signature Fruits",
+    quick_links: [],
+    dispatch_heading: "Dispatch & Delivery",
+    dispatch_note: "",
+    office_heading: "Corporate Office",
+    payment_heading: "Accepted Payment Methods in Bangladesh:",
     office_name: "Dry Munch Ltd.",
     address_line_1: "House 42, Road 11, Gulshan-2",
     address_line_2: "Dhaka-1212, Bangladesh",
@@ -188,37 +203,76 @@ export const DEFAULT_SITE_CONFIG = {
     otp_enabled: true,
     whatsapp_enabled: true,
   },
+  pages: {
+    shop: {
+      desktop_columns: 3,
+      mobile_columns: 2,
+      products_per_page: 6,
+      pagination_mode: "load_more",
+      default_in_stock_only: false,
+      default_no_sugar_only: false,
+      default_weight: "250g",
+      quick_pills_enabled: true,
+      sidebar: { enabled: true },
+      mid_banner: { enabled: true, after_rows: 1 },
+      pledge: { enabled: true },
+      faq: { enabled: true },
+    },
+    product_detail: {
+      nutrition_enabled: true,
+      related_enabled: true,
+      reviews_enabled: true,
+    },
+    cart: {
+      booster_enabled: true,
+      journey_enabled: true,
+      why_enabled: true,
+    },
+    checkout: {
+      vacuum_box_enabled: true,
+      help_box_enabled: true,
+    },
+    other: {
+      cms_show_bottom_ctas: true,
+    },
+  },
 };
+
+function isPlainObject(val) {
+  return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+function deepMergeConfig(base, incoming) {
+  if (!isPlainObject(base)) return incoming === undefined ? base : incoming;
+  if (!isPlainObject(incoming)) return base;
+  const out = { ...base };
+  Object.keys(incoming).forEach((key) => {
+    const incVal = incoming[key];
+    const baseVal = base[key];
+    if (incVal === undefined) return;
+    if (isPlainObject(baseVal) && isPlainObject(incVal)) {
+      out[key] = deepMergeConfig(baseVal, incVal);
+    } else {
+      out[key] = incVal;
+    }
+  });
+  return out;
+}
 
 function mergeSiteConfig(prev, incoming) {
   if (!incoming) return prev;
   return {
     ...prev,
-    theme: {
-      colors: { ...prev.theme.colors, ...(incoming.theme?.colors || {}) },
-      typography: { ...prev.theme.typography, ...(incoming.theme?.typography || {}) },
-      section_colors: { ...prev.theme.section_colors, ...(incoming.theme?.section_colors || {}) },
-    },
-    header: {
-      topbar: { ...prev.header.topbar, ...(incoming.header?.topbar || {}) },
-      navbar: { ...prev.header.navbar, ...(incoming.header?.navbar || {}) },
-    },
-    footer: { ...prev.footer, ...(incoming.footer || {}) },
-    sections: {
-      home: {
-        banner: { ...prev.sections.home.banner, ...(incoming.sections?.home?.banner || {}) },
-        freeze_drying: { ...prev.sections.home.freeze_drying, ...(incoming.sections?.home?.freeze_drying || {}) },
-        signature_fruits: { ...prev.sections.home.signature_fruits, ...(incoming.sections?.home?.signature_fruits || {}) },
-        micronutrient: { ...prev.sections.home.micronutrient, ...(incoming.sections?.home?.micronutrient || {}) },
-        reviews: { ...prev.sections.home.reviews, ...(incoming.sections?.home?.reviews || {}) },
-        cod: { ...prev.sections.home.cod, ...(incoming.sections?.home?.cod || {}) },
-      },
-    },
-    seo: { ...prev.seo, ...(incoming.seo || {}) },
-    pixels: { ...prev.pixels, ...(incoming.pixels || {}) },
-    shipping: { ...prev.shipping, ...(incoming.shipping || {}) },
-    payments: { ...prev.payments, ...(incoming.payments || {}) },
-    sms: { ...prev.sms, ...(incoming.sms || {}) },
+    theme: deepMergeConfig(prev.theme, incoming.theme),
+    header: deepMergeConfig(prev.header, incoming.header),
+    footer: deepMergeConfig(prev.footer, incoming.footer),
+    sections: deepMergeConfig(prev.sections, incoming.sections),
+    pages: deepMergeConfig(prev.pages || {}, incoming.pages || {}),
+    seo: deepMergeConfig(prev.seo, incoming.seo),
+    pixels: deepMergeConfig(prev.pixels, incoming.pixels),
+    shipping: deepMergeConfig(prev.shipping, incoming.shipping),
+    payments: deepMergeConfig(prev.payments, incoming.payments),
+    sms: deepMergeConfig(prev.sms, incoming.sms),
   };
 }
 

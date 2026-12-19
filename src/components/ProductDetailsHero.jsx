@@ -76,6 +76,7 @@ const ProductDetailsHero = ({
   onBuyNow,
 }) => {
   const { config } = useSiteConfig();
+  const pdCfg = config?.pages?.product_detail || {};
   const shippingCfg = config?.shipping || {};
   const dhakaFee = Number(shippingCfg.dhaka_fee ?? 80);
   const outsideFee = Number(shippingCfg.outside_fee ?? 120);
@@ -120,19 +121,28 @@ const ProductDetailsHero = ({
     Math.min(5, Math.round(Number(product.rating) || 5))
   );
 
-  const guaranteeItems =
-    Array.isArray(product.guarantees) && product.guarantees.length > 0
-      ? product.guarantees.map((g, idx) => {
-          const fallback = defaultGuaranteeBadges[idx] || defaultGuaranteeBadges[0];
-          return {
-            id: g.id || fallback.id,
-            icon: g.icon || fallback.icon,
-            title: g.title || fallback.title,
-            subtitle: g.subtitle || fallback.subtitle,
-            desktopSubtitle: g.desktopSubtitle || g.subtitle || fallback.desktopSubtitle,
-          };
-        })
-      : defaultGuaranteeBadges;
+  const guaranteeSource =
+    Array.isArray(pdCfg.guarantees) && pdCfg.guarantees.length > 0
+      ? pdCfg.guarantees
+      : Array.isArray(product.guarantees) && product.guarantees.length > 0
+        ? product.guarantees
+        : null;
+
+  const guaranteeItems = guaranteeSource
+    ? guaranteeSource.map((g, idx) => {
+        const fallback = defaultGuaranteeBadges[idx] || defaultGuaranteeBadges[0];
+        return {
+          id: g.id || fallback.id,
+          icon: g.icon || fallback.icon,
+          title: g.title || fallback.title,
+          subtitle: g.subtitle || fallback.subtitle,
+          desktopSubtitle: g.desktopSubtitle || g.subtitle || fallback.desktopSubtitle,
+        };
+      })
+    : defaultGuaranteeBadges;
+
+  const addToCartLabel = pdCfg.add_to_cart_label || "Add to Cart";
+  const buyNowLabel = pdCfg.buy_now_label || "Buy Now with bKash / COD";
 
   useEffect(() => {
     if (!isLightboxOpen) return;
@@ -331,7 +341,7 @@ const ProductDetailsHero = ({
             </div>
 
             <span className="px-2 sm:px-2.5 py-1 rounded-md bg-[#FAF9F5] border border-[#EAE6DC] text-[8px] sm:text-[9.5px] font-semibold text-[#5C635A]">
-              {product.vatNote}
+              {pdCfg.vat_note || product.vatNote}
             </span>
           </div>
 
@@ -344,7 +354,7 @@ const ProductDetailsHero = ({
                 </span>
 
                 <span className="text-[#7A7E78]">
-                  {product.packNote}
+                  {pdCfg.pack_note || product.packNote}
                 </span>
               </div>
 
@@ -437,7 +447,7 @@ const ProductDetailsHero = ({
               className="flex-1 min-w-0 h-10 sm:h-11 rounded-lg sm:rounded-xl bg-white hover:bg-[#F5F3EE] disabled:bg-[#F2EFE7] disabled:text-[#8E968D] disabled:cursor-not-allowed border border-[#DDD8CD] text-[#122911] text-[10px] sm:text-xs lg:text-[13px] font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors cursor-pointer"
             >
               <span>🛍</span>
-              <span>{isOutOfStock ? "Out of Stock" : "Add to Cart"}</span>
+              <span>{isOutOfStock ? "Out of Stock" : addToCartLabel}</span>
             </button>
           </div>
 
@@ -463,7 +473,7 @@ const ProductDetailsHero = ({
             <span>
               {isOutOfStock
                 ? "Currently Out of Stock"
-                : `Buy Now with bKash / COD (৳${totalAmount})`}
+                : `${buyNowLabel} (৳${totalAmount})`}
             </span>
           </button>
 

@@ -31,6 +31,7 @@ const CartPage = () => {
     removeVoucher,
   } = useCart();
   const { config } = useSiteConfig();
+  const cartCfg = config?.pages?.cart || {};
   const shippingCfg = config?.shipping || {};
   const dhakaFee = Number(shippingCfg.dhaka_fee ?? 80);
   const outsideFee = Number(shippingCfg.outside_fee ?? 120);
@@ -74,16 +75,16 @@ const CartPage = () => {
         ) : items.length === 0 ? (
           <div className="bg-white rounded-2xl sm:rounded-[22px] border border-[#ECE8DF] p-7 sm:p-14 text-center shadow-2xs max-w-2xl mx-auto my-6">
             <h2 className="font-playfair text-xl sm:text-2xl font-bold text-[#122911] mb-2">
-              Your harvest cart is currently empty
+              {cartCfg.empty_title || "Your harvest cart is currently empty"}
             </h2>
             <p className="text-xs sm:text-sm text-[#5C635A] mb-6">
-              Explore our single-origin freeze-dried fruits and add your favorite packs to begin your order.
+              {cartCfg.empty_subtitle || "Explore our single-origin freeze-dried fruits and add your favorite packs to begin your order."}
             </p>
             <Link
               href="/category"
               className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[#0D3314] hover:bg-[#14471D] text-white text-xs sm:text-sm font-bold transition-colors"
             >
-              Browse Fruits
+              {cartCfg.empty_cta_label || "Browse Fruits"}
             </Link>
           </div>
         ) : (
@@ -166,7 +167,7 @@ const CartPage = () => {
               href="/checkout"
               className="h-10 px-4 sm:px-5 rounded-xl bg-[#0D3314] hover:bg-[#14471D] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
             >
-              <span>Proceed to Checkout</span>
+              <span>{cartCfg.checkout_cta_label || "Proceed to Checkout"}</span>
               <span aria-hidden="true">→</span>
             </Link>
           </div>

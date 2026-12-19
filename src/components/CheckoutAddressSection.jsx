@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 const districts = [
   "Dhaka (ঢাকা)",
@@ -68,6 +71,8 @@ const districts = [
 ];
 
 const CheckoutAddressSection = ({ address, onChangeAddress }) => {
+  const { config } = useSiteConfig();
+  const checkoutCfg = config?.pages?.checkout || {};
   const handleChange = (field, value) => {
     onChangeAddress({ ...address, [field]: value });
   };
@@ -82,13 +87,13 @@ const CheckoutAddressSection = ({ address, onChangeAddress }) => {
         </div>
         <div>
           <h2 className="font-playfair text-lg sm:text-xl font-bold text-[#122911] leading-snug">
-            <span className="lg:hidden">Shipping Address (বাংলাদেশ)</span>
+            <span className="lg:hidden">{checkoutCfg.address_title || "Shipping Address (বাংলাদেশ)"}</span>
             <span className="hidden lg:inline">
-              2. Bangladeshi Shipping Address
+              2. {checkoutCfg.address_title || "Bangladeshi Shipping Address"}
             </span>
           </h2>
           <p className="hidden lg:block text-[11px] text-[#6A6F68]">
-            Exact premises and street landmark for swift delivery.
+            {checkoutCfg.address_subtitle || "Exact premises and street landmark for swift delivery."}
           </p>
         </div>
       </div>
@@ -99,7 +104,7 @@ const CheckoutAddressSection = ({ address, onChangeAddress }) => {
           htmlFor="checkout-street"
           className="block text-[10.5px] font-bold text-[#1A1D19] mb-1.5"
         >
-          Detailed Street Address{" "}
+          {checkoutCfg.street_label || "Detailed Street Address"}{" "}
           <span className="lg:hidden text-[#6A6F68] font-normal">*</span>
           <span className="hidden lg:inline text-[#B91C1C]">*</span>
         </label>
@@ -108,13 +113,12 @@ const CheckoutAddressSection = ({ address, onChangeAddress }) => {
           rows={2}
           value={address.street}
           onChange={(e) => handleChange("street", e.target.value)}
-          placeholder="Apt 4B, House 12, Road 7, Block C, Banani, Dhaka (Flat No, House, Road, Area)"
+          placeholder={checkoutCfg.street_placeholder || "Apt 4B, House 12, Road 7, Block C, Banani, Dhaka (Flat No, House, Road, Area)"}
           className="w-full rounded-xl bg-[#FAF9F5] border border-[#EAE6DC] focus:border-[#122911] focus:bg-white px-3.5 py-2.5 text-xs text-[#122911] placeholder-[#9BA098] focus:outline-none transition-colors resize-none"
           required
         />
         <p className="hidden lg:block text-[9.5px] text-[#7A7E78] mt-1">
-          Example: Flat No, House/Road, Area/Sector (e.g. Apt 4B, House 13,
-          Road 7, Block C, Banani).
+          {checkoutCfg.street_help || "Example: Flat No, House/Road, Area/Sector (e.g. Apt 4B, House 13, Road 7, Block C, Banani)."}
         </p>
       </div>
 
@@ -125,7 +129,7 @@ const CheckoutAddressSection = ({ address, onChangeAddress }) => {
             htmlFor="checkout-district"
             className="block text-[10.5px] font-bold text-[#1A1D19] mb-1.5"
           >
-            District (জেলা){" "}
+            {checkoutCfg.district_label || "District (জেলা)"}{" "}
             <span className="lg:hidden text-[#6A6F68] font-normal">*</span>
             <span className="hidden lg:inline text-[#B91C1C]">*</span>
           </label>
@@ -148,7 +152,7 @@ const CheckoutAddressSection = ({ address, onChangeAddress }) => {
             htmlFor="checkout-thana"
             className="block text-[10.5px] font-bold text-[#1A1D19] mb-1.5"
           >
-            Police Station / Thana (থানা){" "}
+            {checkoutCfg.thana_label || "Police Station / Thana (থানা)"}{" "}
             <span className="lg:hidden text-[#6A6F68] font-normal">*</span>
             <span className="hidden lg:inline text-[#B91C1C]">*</span>
           </label>
@@ -171,7 +175,7 @@ const CheckoutAddressSection = ({ address, onChangeAddress }) => {
             htmlFor="checkout-post-office"
             className="block text-[10.5px] font-bold text-[#1A1D19] mb-1.5"
           >
-            Post Office (ডাকঘর)
+            {checkoutCfg.post_office_label || "Post Office (ডাকঘর)"}
           </label>
           <input
             id="checkout-post-office"
@@ -188,7 +192,7 @@ const CheckoutAddressSection = ({ address, onChangeAddress }) => {
             htmlFor="checkout-post-code"
             className="block text-[10.5px] font-bold text-[#1A1D19] mb-1.5"
           >
-            Post Code{" "}
+            {checkoutCfg.post_code_label || "Post Code"}{" "}
             <span className="lg:hidden text-[#6A6F68] font-normal">*</span>
             <span className="hidden lg:inline text-[#B91C1C]">*</span>
           </label>

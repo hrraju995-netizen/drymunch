@@ -88,7 +88,7 @@ class AdminIntegrationsController extends Controller
         $nagad = $this->settings->getMaskedForAdmin('payments.nagad', ['private_key']);
         $sslcommerz = $this->settings->getMaskedForAdmin('payments.sslcommerz', ['store_password']);
 
-        $publicSms = $this->settings->get('sms.public', []);
+        $publicSms = $this->settings->getResolvedSmsPublic();
         $smsGateway = $this->settings->getMaskedForAdmin('sms.gateway', ['api_token', 'whatsapp_token']);
 
         return view('admin.integrations-payments', compact('publicPayments', 'bkash', 'nagad', 'sslcommerz', 'publicSms', 'smsGateway'));
@@ -159,6 +159,12 @@ class AdminIntegrationsController extends Controller
 
     public function saveSmsGateway(Request $request): RedirectResponse
     {
+        if (!$request->boolean('otp_enabled') && !$request->boolean('whatsapp_enabled')) {
+            return back()->withErrors([
+                'otp_enabled' => 'At least one OTP channel (SMS or WhatsApp) must remain enabled because OTP verification is required to place orders.',
+            ]);
+        }
+
         $this->settings->set('sms.public', [
             'otp_enabled' => $request->boolean('otp_enabled'),
             'whatsapp_enabled' => $request->boolean('whatsapp_enabled'),

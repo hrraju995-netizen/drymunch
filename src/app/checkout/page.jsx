@@ -8,7 +8,10 @@ import { useSiteConfig } from "@/context/SiteConfigContext";
 import { API_BASE, apiFetch } from "@/lib/api";
 import { trackEcommerceEvent } from "@/components/TrackingPixels";
 import CheckoutStepsHeader from "@/components/CheckoutStepsHeader";
-import CheckoutCustomerSection from "@/components/CheckoutCustomerSection";
+import CheckoutCustomerSection, {
+  isValidBdMobile,
+  normalizeBdPhone,
+} from "@/components/CheckoutCustomerSection";
 import CheckoutAddressSection from "@/components/CheckoutAddressSection";
 import CheckoutDeliveryAndPayment from "@/components/CheckoutDeliveryAndPayment";
 import CheckoutOrderSummary from "@/components/CheckoutOrderSummary";
@@ -34,6 +37,7 @@ const getEnabledPaymentMethods = (config, deliveryZone) => {
 const CheckoutPage = () => {
   const { user } = useAuth();
   const { config } = useSiteConfig();
+  const checkoutCfg = config?.pages?.checkout || {};
   const {
     items,
     removeItem,
@@ -63,7 +67,8 @@ const CheckoutPage = () => {
     postCode: "",
   });
 
-  const [otpVerificationToken, setOtpVerificationToken] = useState(null);
+  const [otpVerification, setOtpVerification] = useState(null);
+  const [otpErrorHighlight, setOtpErrorHighlight] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [riderNote, setRiderNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -102,6 +107,13 @@ const CheckoutPage = () => {
   const effectivePaymentMethod = enabledPayments.includes(paymentMethod)
     ? paymentMethod
     : enabledPayments[0] || "cod";
+
+  const normalizedCustomerPhone = normalizeBdPhone(customer.phone);
+  const activeOtpToken =
+    otpVerification?.token && otpVerification.phone === normalizedCustomerPhone
+      ? otpVerification.token
+      : null;
+  const isOtpVerified = Boolean(activeOtpToken);
 
   const hasItems = Array.isArray(items) && items.length > 0;
 
@@ -154,9 +166,20 @@ const CheckoutPage = () => {
       return;
     }
 
-    const phoneDigits = customer.phone.replace(/\D/g, "");
-    if (phoneDigits.length < 10 || phoneDigits.length > 13) {
-      toast.error("Please enter a valid 10–11 digit Bangladesh mobile number.");
+    if (!isValidBdMobile(normalizedCustomerPhone)) {
+      toast.error("Please enter a valid 11-digit Bangladesh mobile number (e.g. 01712345678).");
+      return;
+    }
+
+    if (!activeOtpToken) {
+      setOtpErrorHighlight(true);
+      toast.error("Please verify your mobile number via SMS or WhatsApp OTP before placing your order.");
+      if (typeof document !== "undefined") {
+        document.getElementById("checkout-otp-section")?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }
       return;
     }
 
@@ -206,7 +229,7 @@ const CheckoutPage = () => {
           payment_method: effectivePaymentMethod,
           rider_note: riderNote.trim() || null,
           voucher_code: voucherCode || null,
-          otp_verification_token: otpVerificationToken || null,
+          otp_verification_token: activeOtpToken,
           items: items.map((item) => ({
             product_slug: item.slug || item.id,
             weight: item.weight || "250g",
@@ -265,9 +288,21 @@ const CheckoutPage = () => {
         value: Number(orderResult.total_payable_bdt || 0),
       });
 
+      setOtpVerification(null);
+      setOtpErrorHighlight(false);
       clearCart();
       toast.success(`Order ${orderResult.order_ref} confirmed!`);
     } catch (err) {
+      if (err?.errors?.otp_verification_token) {
+        setOtpVerification(null);
+        setOtpErrorHighlight(true);
+        if (typeof document !== "undefined") {
+          document.getElementById("checkout-otp-section")?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        }
+      }
       toast.error(err?.message || "Failed to place order. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -282,11 +317,13 @@ const CheckoutPage = () => {
           <CheckoutStepsHeader activeStep={4} />
           <div className="bg-white rounded-[24px] border border-[#ECE8DF] p-7 sm:p-9 text-center shadow-2xs">
             <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#EEF5EE] text-[#1D4722] text-xs font-bold mb-4">
-              {isPaid ? "✓ Payment & Harvest Receipt Confirmed" : "✓ Harvest Order Recorded"}
+              {isPaid
+                ? (checkoutCfg.thank_you_badge_paid || "✓ Payment & Harvest Receipt Confirmed")
+                : (checkoutCfg.thank_you_badge_unpaid || "✓ Harvest Order Recorded")}
             </span>
 
             <h1 className="font-playfair text-3xl font-bold text-[#122911] mb-2">
-              Thank You, {placedOrder.customer.firstName}!
+              {checkoutCfg.thank_you_heading_prefix || "Thank You"}, {placedOrder.customer.firstName}!
             </h1>
 
             <p className="text-xs text-[#5C635A] mb-3">
@@ -371,6 +408,7 @@ const CheckoutPage = () => {
               totalPayable={totalPayable}
               onPlaceOrder={handlePlaceOrder}
               isSubmitting={isSubmitting}
+              isOtpVerified={isOtpVerified}
             />
           </div>
 
@@ -381,7 +419,12 @@ const CheckoutPage = () => {
             <CheckoutCustomerSection
               customer={customer}
               onChangeCustomer={setCustomer}
-              onOtpVerified={setOtpVerificationToken}
+              isOtpVerified={isOtpVerified}
+              otpErrorHighlight={otpErrorHighlight}
+              onOtpVerified={(val) => {
+                setOtpVerification(val);
+                if (val?.token) setOtpErrorHighlight(false);
+              }}
             />
 
             <CheckoutAddressSection
@@ -406,10 +449,24 @@ const CheckoutPage = () => {
       <div
         className={`${styles.mobileOrderBar} lg:hidden bg-[#FAF9F5] border-t border-[#E6E2D8] px-3.5 py-2 shadow-md`}
       >
-        <div className="flex items-start gap-2 text-[10px] font-semibold text-[#5C635A] mb-1.5 leading-snug">
-          <span className="text-[#9C6214] text-xs shrink-0 mt-0.5">✺</span>
+        <div
+          className={`flex items-start gap-2 text-[10px] font-semibold mb-1.5 leading-snug ${
+            hasItems
+              ? isOtpVerified
+                ? "text-[#1D4722]"
+                : "text-[#8A5A14]"
+              : "text-[#5C635A]"
+          }`}
+        >
+          <span className="text-xs shrink-0 mt-0.5">
+            {hasItems ? (isOtpVerified ? "✓" : "🔒") : "✺"}
+          </span>
           <span>
-            100% Money-Back Freshness Guarantee if moisture seal is breached
+            {hasItems
+              ? isOtpVerified
+                ? "Mobile number verified via OTP — ready to place order"
+                : "Verify mobile number via SMS or WhatsApp OTP above to place order"
+              : "100% Money-Back Freshness Guarantee if moisture seal is breached"}
           </span>
         </div>
 
@@ -433,7 +490,7 @@ const CheckoutPage = () => {
           >
             <span><Image src={keyLogo} height={12} width={12} alt="logo"/></span>
             <span className="truncate">
-              {isSubmitting ? "Processing..." : "Confirm & Place Order"}
+              {isSubmitting ? "Processing..." : (checkoutCfg.place_order_label || "Confirm & Place Order")}
             </span>
             <span>→</span>
           </button>

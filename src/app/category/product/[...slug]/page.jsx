@@ -9,6 +9,7 @@ import { getProductDetailsBySlug } from "@/data/productDetailsData";
 import { useCart } from "@/context/CartContext";
 import { apiFetch } from "@/lib/api";
 import { trackEcommerceEvent } from "@/components/TrackingPixels";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 import ProductDetailsHero from "@/components/ProductDetailsHero";
 import ProductNutritionSection from "@/components/ProductNutritionSection";
@@ -27,6 +28,8 @@ const ProductDetailsPage = () => {
   const [product, setProduct] = useState(() => getProductDetailsBySlug(slug));
   const [isLoading, setIsLoading] = useState(() => !getProductDetailsBySlug(slug));
   const { addItem } = useCart();
+  const { config } = useSiteConfig();
+  const pdCfg = config?.pages?.product_detail || {};
 
   const [selectedPack, setSelectedPack] = useState("250g");
   const [qty, setQty] = useState(1);
@@ -216,11 +219,11 @@ const ProductDetailsPage = () => {
           onBuyNow={handleBuyNow}
         />
 
-        <ProductNutritionSection product={product} />
+        {pdCfg.nutrition_enabled !== false && <ProductNutritionSection product={product} />}
 
-        <RelatedHarvestSection product={product} />
+        {pdCfg.related_enabled !== false && <RelatedHarvestSection product={product} />}
 
-        <ProductReviewsSection product={product} />
+        {pdCfg.reviews_enabled !== false && <ProductReviewsSection product={product} />}
       </div>
 
       {/* MOBILE STICKY INSTANT ORDER BAR (< lg) */}
@@ -256,10 +259,10 @@ const ProductDetailsPage = () => {
           >
             <div className="text-left leading-tight">
               <p className="text-[8.5px] font-extrabold uppercase tracking-[0.1em] text-[#B7E4BC]">
-                {isOutOfStock ? "CURRENTLY UNAVAILABLE" : "INSTANT ORDER"}
+                {isOutOfStock ? "CURRENTLY UNAVAILABLE" : (pdCfg.mobile_instant_eyebrow || "INSTANT ORDER")}
               </p>
               <p className="text-[11.5px] font-bold text-white">
-                {isOutOfStock ? "Out of Stock" : "bKash / COD"}
+                {isOutOfStock ? "Out of Stock" : (pdCfg.mobile_instant_sub || "bKash / COD")}
               </p>
             </div>
 

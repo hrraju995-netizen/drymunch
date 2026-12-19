@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "../lib/api";
 import { sanitizeHtml } from "../lib/sanitizeHtml";
+import { useSiteConfig } from "../context/SiteConfigContext";
 
 export default function CmsPageView({
   slug,
@@ -13,6 +14,8 @@ export default function CmsPageView({
   fallbackSubtitle,
   fallbackHtml,
 }) {
+  const { config } = useSiteConfig();
+  const otherCfg = config?.pages?.other || {};
   const [page, setPage] = useState(() => ({
     title: initialPage?.title || fallbackTitle,
     eyebrow: initialPage?.eyebrow || fallbackEyebrow,
@@ -67,20 +70,22 @@ export default function CmsPageView({
           dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/category"
-            className="inline-flex items-center rounded-full bg-[#1E3F20] hover:bg-[#152D17] text-white px-6 py-3 text-sm font-bold transition-colors"
-          >
-            Explore Pure Superfoods →
-          </Link>
-          <Link
-            href="/help-orders"
-            className="inline-flex items-center rounded-full border border-[#DCD7CC] bg-white hover:bg-[#F5F2EA] text-[#122911] px-5 py-2.5 text-sm font-semibold"
-          >
-            Track an Existing Order
-          </Link>
-        </div>
+        {otherCfg.cms_show_bottom_ctas !== false && (
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href={otherCfg.cms_primary_cta_href || "/category"}
+              className="inline-flex items-center rounded-full bg-[#1E3F20] hover:bg-[#152D17] text-white px-6 py-3 text-sm font-bold transition-colors"
+            >
+              {otherCfg.cms_primary_cta_label || "Explore Pure Superfoods →"}
+            </Link>
+            <Link
+              href={otherCfg.cms_secondary_cta_href || "/help-orders"}
+              className="inline-flex items-center rounded-full border border-[#DCD7CC] bg-white hover:bg-[#F5F2EA] text-[#122911] px-5 py-2.5 text-sm font-semibold"
+            >
+              {otherCfg.cms_secondary_cta_label || "Track an Existing Order"}
+            </Link>
+          </div>
+        )}
       </div>
     </article>
   );

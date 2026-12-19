@@ -1,29 +1,35 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 const CheckoutStepsHeader = ({ activeStep = 2 }) => {
+  const { config } = useSiteConfig();
+  const checkoutCfg = config?.pages?.checkout || {};
+
   const steps = [
     {
       id: 1,
-      desktopLabel: "Fruit Cart",
-      mobileLabel: "Fruit Cart",
+      desktopLabel: checkoutCfg.step1_label || "Fruit Cart",
+      mobileLabel: checkoutCfg.step1_label || "Fruit Cart",
       desktopIcon: "🛍",
     },
     {
       id: 2,
-      desktopLabel: "Shipping & Billing",
+      desktopLabel: checkoutCfg.step2_label || "Shipping & Billing",
       mobileLabel: "Shipping",
       desktopIcon: "📍",
     },
     {
       id: 3,
-      desktopLabel: "MFS & Gateway",
+      desktopLabel: checkoutCfg.step3_label || "MFS & Gateway",
       mobileLabel: "Payment",
       desktopIcon: "💳",
     },
     {
       id: 4,
-      desktopLabel: "Harvest Receipt",
+      desktopLabel: checkoutCfg.step4_label || "Harvest Receipt",
       mobileLabel: "Receipt",
       desktopIcon: "✓",
     },
@@ -181,7 +187,7 @@ const CheckoutStepsHeader = ({ activeStep = 2 }) => {
       <div className="lg:hidden mb-2.5">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D3314] text-white text-[10px] font-bold">
           <span>🚚</span>
-          <span>Dispatching within 14 hours • Nitrogen Packed</span>
+          <span>{checkoutCfg.dispatch_pill || "Dispatching within 14 hours • Nitrogen Packed"}</span>
         </span>
       </div>
 
@@ -189,31 +195,19 @@ const CheckoutStepsHeader = ({ activeStep = 2 }) => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="hidden lg:block text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#8B5E2B] mb-1.5">
-            DIRECT FROM ORCHARD LAB
+            {checkoutCfg.eyebrow || "DIRECT FROM ORCHARD LAB"}
           </p>
           <h1 className="font-playfair text-[28px] sm:text-4xl font-bold text-[#122911] leading-tight mb-1.5">
-            Finalize Your Harvest Order
+            {checkoutCfg.heading || "Finalize Your Harvest Order"}
           </h1>
           <p className="text-[11px] sm:text-xs text-[#5C635A] leading-relaxed">
-            <span className="lg:hidden font-semibold text-[#122911]">
-              Direct from orchard lab,{" "}
-            </span>
-            Carefully packaged inside oxygen-barrier metallic foils with natural
-            nitrogen flushing
-            <span className="lg:hidden">
-              {" "}
-              to preserve delicate nutrients.
-            </span>
+            {checkoutCfg.subtitle || "Carefully packaged inside oxygen-barrier metallic foils with natural nitrogen flushing."}
           </p>
         </div>
 
         <div className="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FDF8EC] border border-[#EFE3C2] text-[10.5px] text-[#5C635A] shrink-0">
           <span className="text-[#8B5E2B]">🚚</span>
-          <span>
-            Dispatching within{" "}
-            <strong className="font-bold text-[#122911]">14 hours</strong> from
-            Tejgaon Hub
-          </span>
+          <span>{checkoutCfg.dispatch_pill || "Dispatching within 14 hours from Tejgaon Hub"}</span>
         </div>
       </div>
     </div>

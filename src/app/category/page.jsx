@@ -38,10 +38,29 @@ function getMaxProductPrice(products) {
   return Math.ceil(highest / 50) * 50;
 }
 
+const pledgeIcons = [Truck, Wallet, Droplets, Award];
+
 function CategoryPageInner() {
   const searchParams = useSearchParams();
   const { config } = useSiteConfig();
   const dhakaFee = Number(config?.shipping?.dhaka_fee ?? 80);
+  const shopCfg = config?.pages?.shop || {};
+  const sidebarCfg = shopCfg.sidebar || {};
+  const midBannerCfg = shopCfg.mid_banner || {};
+  const pledgeCfg = shopCfg.pledge || {};
+  const faqCfg = shopCfg.faq || {};
+
+  const sidebarEnabled = sidebarCfg.enabled !== false;
+  const desktopCols = [2, 3, 4].includes(Number(shopCfg.desktop_columns))
+    ? Number(shopCfg.desktop_columns)
+    : 3;
+  const mobileCols = Number(shopCfg.mobile_columns) === 1 ? 1 : 2;
+  const perPage = Math.max(1, Number(shopCfg.products_per_page) || 6);
+  const paginationMode = ["load_more", "pagination", "fixed"].includes(
+    shopCfg.pagination_mode
+  )
+    ? shopCfg.pagination_mode
+    : "load_more";
 
   const [catalogProducts, setCatalogProducts] = useState(fallbackCategoryProducts);
   const [categories, setCategories] = useState([]);
@@ -63,30 +82,50 @@ function CategoryPageInner() {
     () => searchParams.get("q") || ""
   );
 
+  const [selectedPackageSize, setSelectedPackageSize] = useState(null);
+  const [selectedFocus, setSelectedFocus] = useState([]);
+  const [customMaxPrice, setCustomMaxPrice] = useState(null);
+  const [selectedRegions, setSelectedRegions] = useState([]);
+  const [customDefaultWeight, setCustomDefaultWeight] = useState(null);
+  const [sortBy, setSortBy] = useState("most-popular");
+  const [activePill, setActivePill] = useState("all");
+  const [inStockOverride, setInStockOverride] = useState(null);
+  const [noSugarOverride, setNoSugarOverride] = useState(null);
+  const [extraBatches, setExtraBatches] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+
   if (prevUrlKey !== urlKey) {
     setPrevUrlKey(urlKey);
     setSelectedCategorySlug(searchParams.get("cat") || "");
     setSelectedSubcategorySlug(searchParams.get("sub") || "");
     setSelectedBrandSlug(searchParams.get("brand") || "");
     setSearchTerm(searchParams.get("q") || "");
+    setExtraBatches(0);
+    setCurrentPage(1);
   }
+
+  const defaultWeight = customDefaultWeight || shopCfg.default_weight || "250g";
+  const inStockOnly =
+    inStockOverride !== null
+      ? inStockOverride
+      : Boolean(shopCfg.default_in_stock_only);
+  const noSugarOnly =
+    noSugarOverride !== null
+      ? noSugarOverride
+      : Boolean(shopCfg.default_no_sugar_only);
 
   const maxCatalogPrice = useMemo(
     () => getMaxProductPrice(catalogProducts),
     [catalogProducts]
   );
-
-  const [selectedPackageSize, setSelectedPackageSize] = useState(null);
-  const [selectedFocus, setSelectedFocus] = useState([]);
-  const [customMaxPrice, setCustomMaxPrice] = useState(null);
   const maxPrice = customMaxPrice ?? maxCatalogPrice;
-  const [selectedRegions, setSelectedRegions] = useState([]);
-  const [defaultWeight, setDefaultWeight] = useState("250g");
-  const [sortBy, setSortBy] = useState("most-popular");
-  const [activePill, setActivePill] = useState("all");
-  const [inStockOnly, setInStockOnly] = useState(true);
-  const [noSugarOnly, setNoSugarOnly] = useState(true);
-  const [visibleLimit, setVisibleLimit] = useState(8);
+
+  const weightOptions = useMemo(() => {
+    const sbPkgs = Array.isArray(sidebarCfg.package_sizes)
+      ? sidebarCfg.package_sizes.map((p) => p.id).filter(Boolean)
+      : [];
+    return sbPkgs.length > 0 ? sbPkgs : ["250g", "500g"];
+  }, [sidebarCfg.package_sizes]);
 
   useEffect(() => {
     let active = true;
@@ -158,39 +197,54 @@ function CategoryPageInner() {
     ).length;
 
     return [
-      { id: "all", label: "All Dried Fruits", count: catalogProducts.length },
-      { id: "mango", label: "Dried Mangoes", count: mangoCount },
-      { id: "pineapple", label: "Pineapples", count: pineappleCount },
-      { id: "chips", label: "Fruit Chips", count: chipCount },
+      {
+        id: "all",
+        label: shopCfg.all_pill_label || "All Dried Fruits",
+        count: catalogProducts.length,
+      },
+      {
+        id: "mango",
+        label: shopCfg.mango_pill_label || "Dried Mangoes",
+        count: mangoCount,
+      },
+      {
+        id: "pineapple",
+        label: shopCfg.pineapple_pill_label || "Pineapples",
+        count: pineappleCount,
+      },
+      {
+        id: "chips",
+        label: shopCfg.chips_pill_label || "Fruit Chips",
+        count: chipCount,
+      },
     ];
-  }, [catalogProducts]);
+  }, [
+    catalogProducts,
+    shopCfg.all_pill_label,
+    shopCfg.mango_pill_label,
+    shopCfg.pineapple_pill_label,
+    shopCfg.chips_pill_label,
+  ]);
 
-  const pledgeItems = [
-    {
-      id: "next-day",
-      title: "Next-Day Dhaka",
-      sub: `Flat ৳${dhakaFee} Express`,
-      icon: Truck,
-    },
-    {
-      id: "cod-bkash",
-      title: "COD & bKash",
-      sub: "Zero extra fees",
-      icon: Wallet,
-    },
-    {
-      id: "zero-sugar",
-      title: "0% Added Sugar",
-      sub: "No artificial sulphur",
-      icon: Droplets,
-    },
-    {
-      id: "bsti",
-      title: "BSTI Certified",
-      sub: "Export Grade Batch",
-      icon: Award,
-    },
-  ];
+  const pledgeItems =
+    Array.isArray(pledgeCfg.items) && pledgeCfg.items.length > 0
+      ? pledgeCfg.items.map((item, idx) => ({
+          id: `pledge-${idx}`,
+          title: item.title,
+          sub: item.sub,
+          icon: pledgeIcons[idx % pledgeIcons.length],
+        }))
+      : [
+          { id: "next-day", title: "Next-Day Dhaka", sub: `Flat ৳${dhakaFee} Express`, icon: Truck },
+          { id: "cod-bkash", title: "COD & bKash", sub: "Zero extra fees", icon: Wallet },
+          { id: "zero-sugar", title: "0% Added Sugar", sub: "No artificial sulphur", icon: Droplets },
+          { id: "bsti", title: "BSTI Certified", sub: "Export Grade Batch", icon: Award },
+        ];
+
+  const headerBadges =
+    Array.isArray(shopCfg.badges) && shopCfg.badges.length > 0
+      ? shopCfg.badges
+      : categoryHeaderData.badges;
 
   const activeFilterCount =
     (selectedPackageSize ? 1 : 0) +
@@ -201,12 +255,18 @@ function CategoryPageInner() {
     selectedRegions.length +
     (maxPrice < maxCatalogPrice ? 1 : 0);
 
+  const resetPaging = () => {
+    setExtraBatches(0);
+    setCurrentPage(1);
+  };
+
   const handleToggleFocus = (focusId) => {
     setSelectedFocus((prev) =>
       prev.includes(focusId)
         ? prev.filter((id) => id !== focusId)
         : [...prev, focusId]
     );
+    resetPaging();
   };
 
   const handleToggleRegion = (regionId) => {
@@ -215,6 +275,7 @@ function CategoryPageInner() {
         ? prev.filter((id) => id !== regionId)
         : [...prev, regionId]
     );
+    resetPaging();
   };
 
   const handleResetAll = () => {
@@ -225,13 +286,13 @@ function CategoryPageInner() {
     setSelectedFocus([]);
     setCustomMaxPrice(null);
     setSelectedRegions([]);
-    setDefaultWeight("250g");
+    setCustomDefaultWeight(null);
     setSortBy("most-popular");
     setSearchTerm("");
     setActivePill("all");
-    setInStockOnly(false);
-    setNoSugarOnly(false);
-    setVisibleLimit(8);
+    setInStockOverride(false);
+    setNoSugarOverride(false);
+    resetPaging();
   };
 
   const filteredProducts = useMemo(() => {
@@ -347,9 +408,45 @@ function CategoryPageInner() {
     noSugarOnly,
   ]);
 
-  const displayedProducts = filteredProducts.slice(0, visibleLimit);
-  const firstHalf = displayedProducts.slice(0, 4);
-  const secondHalf = displayedProducts.slice(4);
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / perPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const displayedProducts =
+    paginationMode === "fixed"
+      ? filteredProducts.slice(0, perPage)
+      : paginationMode === "pagination"
+      ? filteredProducts.slice((safePage - 1) * perPage, safePage * perPage)
+      : filteredProducts.slice(0, perPage * (1 + extraBatches));
+
+  const midBannerEnabled = midBannerCfg.enabled !== false;
+  const midSplitCount = midBannerEnabled
+    ? Math.max(
+        desktopCols,
+        (Number(midBannerCfg.after_rows) || 1) * desktopCols
+      )
+    : displayedProducts.length;
+  const firstHalf = displayedProducts.slice(0, midSplitCount);
+  const secondHalf = midBannerEnabled
+    ? displayedProducts.slice(midSplitCount)
+    : [];
+
+  // Static Tailwind class mapping (no dynamic string interpolation)
+  const mobileGridCls = mobileCols === 1 ? "grid-cols-1" : "grid-cols-2";
+  const desktopGridCls =
+    desktopCols === 4
+      ? sidebarEnabled
+        ? "sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+        : "sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+      : desktopCols === 3
+      ? "sm:grid-cols-2 lg:grid-cols-3"
+      : "sm:grid-cols-2 lg:grid-cols-2";
+  const productGridClass = `grid ${mobileGridCls} ${desktopGridCls} gap-3 sm:gap-4 lg:gap-5 items-stretch`;
+
+  const cardLabels = {
+    select_portion_label: shopCfg.select_portion_label,
+    total_price_label: shopCfg.total_price_label,
+    add_button_label: shopCfg.add_button_label,
+    out_of_stock_label: shopCfg.out_of_stock_label,
+  };
 
   return (
     <section className="w-full bg-[#FAF9F5] font-jakarta py-5 sm:py-12 border-b border-[#EFECE6] overflow-x-clip">
@@ -360,21 +457,21 @@ function CategoryPageInner() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h1 className="font-playfair text-[22px] font-bold text-[#122911] leading-tight tracking-tight truncate">
-                  Dry Fruits &amp; Superfoods
+                  {shopCfg.mobile_title || "Dry Fruits & Superfoods"}
                 </h1>
                 <span className="w-2 h-2 rounded-full bg-[#F5A623] shrink-0" />
               </div>
               <p className="text-[10.5px] text-[#5C635A] mt-0.5 leading-snug">
-                100% Vacuum-Dried &amp; Pure{" "}
+                {shopCfg.mobile_subtitle || "100% Vacuum-Dried & Pure"}{" "}
                 <span className="mx-1 text-[#A0A59E]">•</span>
                 <strong className="font-bold text-[#122911]">
-                  {catalogProducts.length} Artisanal Items
+                  {catalogProducts.length} {shopCfg.items_label || "Artisanal Items"}
                 </strong>
               </p>
             </div>
 
             <span className="px-2.5 py-1 rounded-lg bg-[#FDF1DC] border border-[#F3DFB8] text-[#8B5E2B] text-[9px] font-extrabold uppercase leading-tight text-center shrink-0">
-              BATCH
+              {shopCfg.batch_label || "BATCH"}
               <span className="block">{new Date().getFullYear()}</span>
             </span>
           </div>
@@ -387,63 +484,76 @@ function CategoryPageInner() {
                 type="text"
                 aria-label="Search dried fruits"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search dried mango, pineapple, papaya..."
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  resetPaging();
+                }}
+                placeholder={shopCfg.search_placeholder || "Search dried mango, pineapple, papaya..."}
                 className="w-full h-9 pl-8 pr-3 rounded-xl bg-white border border-[#E6E2D8] text-[11px] text-[#122911] placeholder-[#8A8F87] focus:outline-none focus:border-[#122911]"
               />
             </div>
 
-            <button
-              type="button"
-              onClick={openDrawer}
-              aria-label="Open filters"
-              className="h-9 px-3 rounded-xl bg-white border border-[#E6E2D8] text-[#122911] inline-flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#122911]" />
-              {activeFilterCount > 0 && (
-                <span className="w-4 h-4 rounded-md bg-[#122911] text-white text-[9.5px] font-extrabold flex items-center justify-center">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
+            {sidebarEnabled && (
+              <button
+                type="button"
+                onClick={openDrawer}
+                aria-label="Open filters"
+                className="h-9 px-3 rounded-xl bg-white border border-[#E6E2D8] text-[#122911] inline-flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#122911]" />
+                {activeFilterCount > 0 && (
+                  <span className="w-4 h-4 rounded-md bg-[#122911] text-white text-[9.5px] font-extrabold flex items-center justify-center">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Horizontal Category Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1.5 no-scrollbar mb-2">
-            {quickCategoryPills.map((pill) => {
-              const isSel = activePill === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setActivePill(pill.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    isSel
-                      ? "bg-[#122911] text-white"
-                      : "bg-white border border-[#E6E2D8] text-[#3B4039]"
-                  }`}
-                >
-                  <span>{pill.label}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[9px] ${
+          {shopCfg.quick_pills_enabled !== false && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1.5 no-scrollbar mb-2">
+              {quickCategoryPills.map((pill) => {
+                const isSel = activePill === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => {
+                      setActivePill(pill.id);
+                      resetPaging();
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       isSel
-                        ? "bg-white/15 text-white"
-                        : "bg-[#F3F2EE] text-[#6A6F68]"
+                        ? "bg-[#122911] text-white"
+                        : "bg-white border border-[#E6E2D8] text-[#3B4039]"
                     }`}
                   >
-                    {pill.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span>{pill.label}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[9px] ${
+                        isSel
+                          ? "bg-white/15 text-white"
+                          : "bg-[#F3F2EE] text-[#6A6F68]"
+                      }`}
+                    >
+                      {pill.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Status Toggles + Sort Dropdown Row */}
           <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 no-scrollbar">
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setInStockOnly((prev) => !prev)}
+                onClick={() => {
+                  setInStockOverride(!inStockOnly);
+                  resetPaging();
+                }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
                   inStockOnly
                     ? "bg-white border-[#D6D0C2] text-[#122911]"
@@ -451,12 +561,15 @@ function CategoryPageInner() {
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-[#2E7D32]" />
-                <span>In Stock</span>
+                <span>{shopCfg.in_stock_label || "In Stock"}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setNoSugarOnly((prev) => !prev)}
+                onClick={() => {
+                  setNoSugarOverride(!noSugarOnly);
+                  resetPaging();
+                }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
                   noSugarOnly
                     ? "bg-[#E6F4E7] border-[#B9DEC0] text-[#1D4722]"
@@ -464,14 +577,17 @@ function CategoryPageInner() {
                 }`}
               >
                 <span>✓</span>
-                <span>No Sugar Added</span>
+                <span>{shopCfg.no_sugar_label || "0% Sugar"}</span>
               </button>
             </div>
 
             <select
               aria-label="Sort products"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                resetPaging();
+              }}
               className="bg-transparent text-[10.5px] font-bold text-[#122911] focus:outline-none shrink-0 cursor-pointer"
             >
               <option value="most-popular">Best Selling</option>
@@ -486,17 +602,17 @@ function CategoryPageInner() {
         <div className="hidden sm:flex flex-col lg:flex-row lg:items-start justify-between gap-5 mb-8">
           <div className="max-w-[660px]">
             <h1 className="font-playfair text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#122911] leading-tight tracking-tight mb-2">
-              {categoryHeaderData.eyebrow}
+              {shopCfg.eyebrow || categoryHeaderData.eyebrow}
             </h1>
             <p className="text-xs sm:text-[13.5px] text-[#5C635A] leading-[1.65]">
-              {categoryHeaderData.description}
+              {shopCfg.description || categoryHeaderData.description}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            {categoryHeaderData.badges.map((badge) => (
+            {headerBadges.map((badge, idx) => (
               <div
-                key={badge.id}
+                key={badge.id || `badge-${idx}`}
                 className="flex items-center gap-2.5 bg-white border border-[#ECE8DF] rounded-xl px-3.5 py-2 shadow-2xs"
               >
                 <span
@@ -521,7 +637,7 @@ function CategoryPageInner() {
           </div>
         </div>
 
-        {/* Dynamic Categories, Sub-Categories & Brands Bar (populated from Admin CRUD) */}
+        {/* Dynamic Categories, Sub-Categories & Brands Bar */}
         {(categories.length > 0 || brands.length > 0) && (
           <div className="mb-5 flex flex-wrap items-center gap-2 bg-white border border-[#ECE8DF] rounded-2xl px-4 py-3 shadow-2xs">
             <button
@@ -529,6 +645,7 @@ function CategoryPageInner() {
               onClick={() => {
                 setSelectedCategorySlug("");
                 setSelectedSubcategorySlug("");
+                resetPaging();
               }}
               className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 !selectedCategorySlug && !selectedSubcategorySlug
@@ -536,7 +653,7 @@ function CategoryPageInner() {
                   : "bg-[#FAF9F5] border border-[#E6E2D8] text-[#3B4039]"
               }`}
             >
-              All Categories
+              {shopCfg.all_categories_label || "All Categories"}
             </button>
             {categories.map((cat) => (
               <button
@@ -547,6 +664,7 @@ function CategoryPageInner() {
                     cat.slug === selectedCategorySlug ? "" : cat.slug
                   );
                   setSelectedSubcategorySlug("");
+                  resetPaging();
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   selectedCategorySlug === cat.slug
@@ -567,11 +685,12 @@ function CategoryPageInner() {
                 <button
                   key={sub.id}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
                     setSelectedSubcategorySlug(
                       sub.slug === selectedSubcategorySlug ? "" : sub.slug
-                    )
-                  }
+                    );
+                    resetPaging();
+                  }}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                     selectedSubcategorySlug === sub.slug
                       ? "bg-[#8B5E2B] text-white"
@@ -586,10 +705,15 @@ function CategoryPageInner() {
               <select
                 aria-label="Filter by brand"
                 value={selectedBrandSlug}
-                onChange={(e) => setSelectedBrandSlug(e.target.value)}
+                onChange={(e) => {
+                  setSelectedBrandSlug(e.target.value);
+                  resetPaging();
+                }}
                 className="ml-auto rounded-xl border border-[#DCD7CC] bg-[#FAF9F5] px-3 py-1.5 text-xs font-bold text-[#122911] focus:outline-none cursor-pointer"
               >
-                <option value="">All Brands ({brands.length})</option>
+                <option value="">
+                  {shopCfg.all_brands_label || "All Brands"} ({brands.length})
+                </option>
                 {brands.map((b) => (
                   <option key={b.id} value={b.slug}>
                     {b.name}
@@ -606,88 +730,127 @@ function CategoryPageInner() {
             visibleCount={displayedProducts.length}
             totalCount={filteredProducts.length}
             defaultWeight={defaultWeight}
-            onChangeDefaultWeight={setDefaultWeight}
+            onChangeDefaultWeight={(w) => {
+              setCustomDefaultWeight(w);
+              resetPaging();
+            }}
             sortBy={sortBy}
-            onChangeSortBy={setSortBy}
+            onChangeSortBy={(s) => {
+              setSortBy(s);
+              resetPaging();
+            }}
             searchTerm={searchTerm}
-            onChangeSearchTerm={setSearchTerm}
+            onChangeSearchTerm={(v) => {
+              setSearchTerm(v);
+              resetPaging();
+            }}
             inStockOnly={inStockOnly}
-            onToggleInStock={() => setInStockOnly((prev) => !prev)}
+            onToggleInStock={() => {
+              setInStockOverride(!inStockOnly);
+              resetPaging();
+            }}
             noSugarOnly={noSugarOnly}
-            onToggleNoSugar={() => setNoSugarOnly((prev) => !prev)}
+            onToggleNoSugar={() => {
+              setNoSugarOverride(!noSugarOnly);
+              resetPaging();
+            }}
             onOpenFilters={openDrawer}
             activeFilterCount={activeFilterCount}
+            weightOptions={weightOptions}
+            labels={{
+              showing_label: shopCfg.showing_label,
+              items_label: shopCfg.items_label,
+              search_placeholder: shopCfg.search_placeholder,
+              in_stock_label: shopCfg.in_stock_label,
+              no_sugar_label: shopCfg.no_sugar_label,
+              sort_label: shopCfg.sort_label,
+            }}
           />
         </div>
 
-        {/* Main 2-Column Layout: Left Sidebar (3 cols) + Right Grid (9 cols) */}
+        {/* Main Layout: Left Sidebar (3 cols) + Right Grid (9 cols or 12 cols) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
-          <div className="hidden lg:block lg:col-span-3 relative">
-            <CategoryFilterSidebar
-              selectedPackageSize={selectedPackageSize}
-              onSelectPackageSize={setSelectedPackageSize}
-              selectedFocus={selectedFocus}
-              onToggleFocus={handleToggleFocus}
-              maxPrice={maxPrice}
-              maxCatalogPrice={maxCatalogPrice}
-              onChangeMaxPrice={setCustomMaxPrice}
-              selectedRegions={selectedRegions}
-              onToggleRegion={handleToggleRegion}
-              onResetAll={handleResetAll}
-            />
-          </div>
+          {sidebarEnabled && (
+            <div className="hidden lg:block lg:col-span-3 relative">
+              <CategoryFilterSidebar
+                sidebarConfig={sidebarCfg}
+                selectedPackageSize={selectedPackageSize}
+                onSelectPackageSize={(size) => {
+                  setSelectedPackageSize(size);
+                  resetPaging();
+                }}
+                selectedFocus={selectedFocus}
+                onToggleFocus={handleToggleFocus}
+                maxPrice={maxPrice}
+                maxCatalogPrice={maxCatalogPrice}
+                onChangeMaxPrice={(p) => {
+                  setCustomMaxPrice(p);
+                  resetPaging();
+                }}
+                selectedRegions={selectedRegions}
+                onToggleRegion={handleToggleRegion}
+                onResetAll={handleResetAll}
+              />
+            </div>
+          )}
 
-          <div className="lg:col-span-9 min-w-0">
+          <div className={`${sidebarEnabled ? "lg:col-span-9" : "lg:col-span-12"} min-w-0`}>
             {filteredProducts.length === 0 ? (
               <div className="bg-white rounded-2xl border border-[#ECE8DF] p-7 sm:p-10 text-center">
                 <p className="font-playfair text-lg sm:text-xl font-bold text-[#122911] mb-2">
-                  No fruits match your selected filter
+                  {shopCfg.empty_heading || "No fruits match your selected filter"}
                 </p>
                 <p className="text-xs text-[#6A6F68] mb-4">
-                  Try increasing the price range or resetting filters to view all
-                  signature harvests.
+                  {shopCfg.empty_description ||
+                    "Try increasing the price range or resetting filters to view all signature harvests."}
                 </p>
                 <button
                   type="button"
                   onClick={handleResetAll}
                   className="px-4 py-2 rounded-xl bg-[#122911] text-white text-xs font-semibold cursor-pointer"
                 >
-                  Reset All Filters
+                  {shopCfg.reset_filters_label || "Reset All Filters"}
                 </button>
               </div>
             ) : (
               <>
-                {/* First Row / Group */}
-                <div className="grid grid-cols-2 gap-3 sm:gap-5 items-stretch">
+                {/* First Group */}
+                <div className={productGridClass}>
                   {firstHalf.map((product) => (
                     <CategoryProductCard
                       key={product.id}
                       product={product}
                       globalWeight={selectedPackageSize || defaultWeight}
+                      compact={desktopCols >= 3}
+                      labels={cardLabels}
                     />
                   ))}
                 </div>
 
                 {/* Mid-Page Advantage Banner */}
-                {displayedProducts.length > 0 && <CategoryMidBanner />}
+                {midBannerEnabled && displayedProducts.length > 0 && (
+                  <CategoryMidBanner data={midBannerCfg} />
+                )}
 
                 {/* Remaining Cards */}
                 {secondHalf.length > 0 && (
-                  <div className="grid grid-cols-2 gap-3 sm:gap-5 items-stretch">
+                  <div className={productGridClass}>
                     {secondHalf.map((product) => (
                       <CategoryProductCard
                         key={product.id}
                         product={product}
                         globalWeight={selectedPackageSize || defaultWeight}
+                        compact={desktopCols >= 3}
+                        labels={cardLabels}
                       />
                     ))}
                   </div>
                 )}
 
-                {/* Progress & Load More (All viewports) */}
+                {/* Progress, Load More, or Page Numbers */}
                 <div className="mt-6 text-center">
                   <p className="text-[10.5px] sm:text-xs text-[#5C635A] mb-2">
-                    Showing{" "}
+                    {shopCfg.showing_label || "Showing"}{" "}
                     <strong className="font-bold text-[#122911]">
                       {displayedProducts.length}
                     </strong>{" "}
@@ -695,7 +858,7 @@ function CategoryPageInner() {
                     <strong className="font-bold text-[#122911]">
                       {filteredProducts.length}
                     </strong>{" "}
-                    products
+                    {shopCfg.items_label || "products"}
                   </p>
                   <div className="w-36 h-1 mx-auto rounded-full bg-[#E5E1D7] overflow-hidden mb-3.5">
                     <div
@@ -713,57 +876,106 @@ function CategoryPageInner() {
                     />
                   </div>
 
-                  {displayedProducts.length < filteredProducts.length && (
-                    <button
-                      type="button"
-                      onClick={() => setVisibleLimit((prev) => prev + 8)}
-                      className="w-full sm:w-auto sm:min-w-[260px] py-3 px-6 rounded-xl bg-[#F3F2EE] hover:bg-[#EAE8E1] border border-[#E2DDD2] text-[#122911] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      <span>Load More Harvest Items</span>
-                    </button>
+                  {paginationMode === "load_more" &&
+                    displayedProducts.length < filteredProducts.length && (
+                      <button
+                        type="button"
+                        onClick={() => setExtraBatches((prev) => prev + 1)}
+                        className="w-full sm:w-auto sm:min-w-[260px] py-3 px-6 rounded-xl bg-[#F3F2EE] hover:bg-[#EAE8E1] border border-[#E2DDD2] text-[#122911] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                        <span>
+                          {shopCfg.load_more_label || "Load More Harvest Items"}
+                        </span>
+                      </button>
+                    )}
+
+                  {paginationMode === "pagination" && totalPages > 1 && (
+                    <div className="inline-flex flex-wrap items-center justify-center gap-1.5 mt-2">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => {
+                          setCurrentPage(Math.max(1, safePage - 1));
+                          if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-white border border-[#E2DDD2] text-xs font-bold text-[#122911] disabled:opacity-40 cursor-pointer"
+                      >
+                        ← Prev
+                      </button>
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => (
+                        <button
+                          key={pg}
+                          type="button"
+                          onClick={() => {
+                            setCurrentPage(pg);
+                            if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className={`w-9 h-9 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                            safePage === pg
+                              ? "bg-[#122911] border-[#122911] text-white"
+                              : "bg-white border-[#E2DDD2] text-[#122911] hover:border-[#122911]"
+                          }`}
+                        >
+                          {pg}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => {
+                          setCurrentPage(Math.min(totalPages, safePage + 1));
+                          if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-white border border-[#E2DDD2] text-xs font-bold text-[#122911] disabled:opacity-40 cursor-pointer"
+                      >
+                        Next →
+                      </button>
+                    </div>
                   )}
                 </div>
 
                 {/* Mobile Harvest Pledge Card (< sm) */}
-                <div className="block sm:hidden mt-5 rounded-2xl bg-white border border-[#ECE8DF] p-3.5 shadow-2xs">
-                  <div className="flex items-start gap-2.5 mb-3">
-                    <div className="w-8 h-8 rounded-full bg-[#EEF5EE] text-[#1D4722] flex items-center justify-center shrink-0">
-                      <ShieldCheck className="w-4 h-4" />
+                {pledgeCfg.enabled !== false && (
+                  <div className="block sm:hidden mt-5 rounded-2xl bg-white border border-[#ECE8DF] p-3.5 shadow-2xs">
+                    <div className="flex items-start gap-2.5 mb-3">
+                      <div className="w-8 h-8 rounded-full bg-[#EEF5EE] text-[#1D4722] flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-bold text-[#122911] leading-snug">
+                          {pledgeCfg.title || "The Dry Munch Harvest Pledge"}
+                        </h3>
+                        <p className="text-[9.5px] text-[#6A6F68] leading-snug mt-0.5">
+                          {pledgeCfg.subtitle ||
+                            "Direct farm sourcing from Chapainawabganj, Rajshahi & Bandarban"}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="text-xs font-bold text-[#122911] leading-snug">
-                        The Dry Munch Harvest Pledge
-                      </h3>
-                      <p className="text-[9.5px] text-[#6A6F68] leading-snug mt-0.5">
-                        Direct farm sourcing from Chapainawabganj, Rajshahi
-                        &amp; Bandarban
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    {pledgeItems.map((item) => {
-                      const IconComponent = item.icon;
-                      return (
-                        <div
-                          key={item.id}
-                          className="rounded-xl bg-[#FAF9F5] border border-[#EFECE4] p-2.5 flex items-start gap-2 min-w-0"
-                        >
-                          <IconComponent className="w-3.5 h-3.5 text-[#8B5E2B] shrink-0 mt-0.5" />
-                          <div className="min-w-0 leading-tight">
-                            <p className="text-[10px] font-bold text-[#122911] truncate">
-                              {item.title}
-                            </p>
-                            <p className="text-[8.5px] text-[#7A7E78] truncate mt-0.5">
-                              {item.sub}
-                            </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {pledgeItems.map((item) => {
+                        const IconComponent = item.icon;
+                        return (
+                          <div
+                            key={item.id}
+                            className="rounded-xl bg-[#FAF9F5] border border-[#EFECE4] p-2.5 flex items-start gap-2 min-w-0"
+                          >
+                            <IconComponent className="w-3.5 h-3.5 text-[#8B5E2B] shrink-0 mt-0.5" />
+                            <div className="min-w-0 leading-tight">
+                              <p className="text-[10px] font-bold text-[#122911] truncate">
+                                {item.title}
+                              </p>
+                              <p className="text-[8.5px] text-[#7A7E78] truncate mt-0.5">
+                                {item.sub}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
               </>
             )}
           </div>
@@ -771,14 +983,13 @@ function CategoryPageInner() {
       </div>
 
       {/* Right-to-Left Smooth Slide Drawer (< lg) */}
-      {drawerMounted && (
+      {sidebarEnabled && drawerMounted && (
         <div
           className="fixed inset-0 z-[80] lg:hidden flex justify-end"
           role="dialog"
           aria-modal="true"
           aria-label="Filter Harvest Products"
         >
-          {/* Backdrop */}
           <div
             onClick={closeDrawer}
             className={`fixed inset-0 bg-black/50 transition-opacity duration-300 ease-out ${
@@ -786,7 +997,6 @@ function CategoryPageInner() {
             }`}
           />
 
-          {/* Drawer Panel Sliding from Right to Left */}
           <div
             className={`relative z-10 w-[86%] max-w-sm bg-[#FAF9F5] h-full overflow-y-auto p-3.5 shadow-2xl border-l border-[#E6E2D8] transform transition-transform duration-300 ease-out ${
               mobileFilterOpen ? "translate-x-0" : "translate-x-full"
@@ -794,7 +1004,7 @@ function CategoryPageInner() {
           >
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#E6E2D8]">
               <span className="text-xs font-bold text-[#122911]">
-                Filter &amp; Refine
+                {sidebarCfg.mobile_drawer_title || "Filter & Refine"}
               </span>
               <button
                 type="button"
@@ -807,13 +1017,20 @@ function CategoryPageInner() {
             </div>
 
             <CategoryFilterSidebar
+              sidebarConfig={sidebarCfg}
               selectedPackageSize={selectedPackageSize}
-              onSelectPackageSize={setSelectedPackageSize}
+              onSelectPackageSize={(size) => {
+                setSelectedPackageSize(size);
+                resetPaging();
+              }}
               selectedFocus={selectedFocus}
               onToggleFocus={handleToggleFocus}
               maxPrice={maxPrice}
               maxCatalogPrice={maxCatalogPrice}
-              onChangeMaxPrice={setCustomMaxPrice}
+              onChangeMaxPrice={(p) => {
+                setCustomMaxPrice(p);
+                resetPaging();
+              }}
               selectedRegions={selectedRegions}
               onToggleRegion={handleToggleRegion}
               onResetAll={handleResetAll}
@@ -830,9 +1047,11 @@ function CategoryPageInner() {
         </div>
       )}
 
-      <div className="mt-8 sm:mt-12">
-        <FaqSection />
-      </div>
+      {faqCfg.enabled !== false && (
+        <div className="mt-8 sm:mt-12">
+          <FaqSection headingConfig={faqCfg} />
+        </div>
+      )}
     </section>
   );
 }

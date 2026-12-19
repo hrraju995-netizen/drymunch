@@ -50,11 +50,13 @@ class OrderController extends Controller
             'payment_method' => ['required', 'in:cod,bkash,nagad,card'],
             'rider_note' => ['nullable', 'string', 'max:500'],
             'voucher_code' => ['nullable', 'string', 'max:50'],
-            'otp_verification_token' => ['nullable', 'string', 'max:100'],
+            'otp_verification_token' => ['required', 'string', 'max:100'],
             'items' => ['nullable', 'array', 'min:1'],
             'items.*.product_slug' => ['required_with:items', 'string', 'max:120'],
             'items.*.weight' => ['required_with:items', 'string', 'max:30'],
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1', 'max:50'],
+        ], [
+            'otp_verification_token.required' => 'Please verify your mobile number via SMS or WhatsApp OTP before placing your order.',
         ]);
 
         $normalizedPhone = PhoneNormalizer::normalize($validated['customer']['phone']);
@@ -118,21 +120,24 @@ class OrderController extends Controller
             $sessionToken,
             $idempotencyKey
         ) {
-            $phoneVerifiedAt = null;
-            $otpRecord = null;
-            if ($otpToken) {
-                $otpRecord = OtpVerification::where('verification_token', $otpToken)
-                    ->where('phone', $normalizedPhone)
-                    ->whereNotNull('verified_at')
-                    ->whereNull('consumed_at')
-                    ->where('verified_at', '>=', now()->subMinutes(30))
-                    ->lockForUpdate()
-                    ->first();
+            $otpRecord = OtpVerification::where('verification_token', $otpToken)
+                ->where('phone', $normalizedPhone)
+                ->whereIn('channel', ['sms', 'whatsapp'])
+                ->whereNotNull('verified_at')
+                ->whereNull('consumed_at')
+                ->where('verified_at', '>=', now()->subMinutes(30))
+                ->lockForUpdate()
+                ->first();
 
-                if ($otpRecord) {
-                    $phoneVerifiedAt = $otpRecord->verified_at;
-                }
+            if (!$otpRecord) {
+                return [
+                    'error' => 'Invalid or expired OTP verification. Please verify your mobile number via SMS or WhatsApp OTP again.',
+                    'field' => 'otp_verification_token',
+                    'status' => 422,
+                ];
             }
+
+            $phoneVerifiedAt = $otpRecord->verified_at;
 
             $serverCart = null;
             if ($user) {
@@ -316,7 +321,11 @@ class OrderController extends Controller
         });
 
         if (isset($result['error'])) {
-            return response()->json(['message' => $result['error']], $result['status']);
+            $payload = ['message' => $result['error']];
+            if (!empty($result['field'])) {
+                $payload['errors'] = [$result['field'] => [$result['error']]];
+            }
+            return response()->json($payload, $result['status']);
         }
 
         /** @var Order $order */

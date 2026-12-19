@@ -1,5 +1,8 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 const desktopCards = [
   {
@@ -61,28 +64,46 @@ const mobileCards = [
 ];
 
 const CartWhyChooseSection = () => {
+  const { config } = useSiteConfig();
+  const cartCfg = config?.pages?.cart || {};
+
+  if (cartCfg.why_enabled === false) return null;
+
+  const whyEyebrow = cartCfg.why_eyebrow || "PURITY BEYOND STANDARDS";
+  const whyHeading = cartCfg.why_heading || "Why Discerning Families Choose Dry Munch";
+  const whySubtitle = cartCfg.why_subtitle || "We bridge direct harvest orchards with groundbreaking sub-ambient dehydration science, delivering real superfoods without chemical compromises.";
+  const whyMobileHeading = cartCfg.why_mobile_heading || "Why Families Trust Dry Munch";
+  const resolvedDesktopCards =
+    Array.isArray(cartCfg.why_cards) && cartCfg.why_cards.length > 0
+      ? cartCfg.why_cards.map((card, idx) => ({
+          id: card.id || `why-${idx}`,
+          icon: card.icon || desktopCards[idx]?.icon || "🌿",
+          iconBg: desktopCards[idx]?.iconBg || (idx % 2 === 1 ? "bg-[#FDF3E3] text-[#8B5E2B]" : "bg-[#EEF5EE] text-[#1D4722]"),
+          title: card.title || desktopCards[idx]?.title || "",
+          description: card.description || desktopCards[idx]?.description || "",
+          cta: card.ctaLabel !== undefined ? card.ctaLabel : (desktopCards[idx]?.cta || ""),
+          ctaHref: card.ctaHref || "/nutrition-science",
+        }))
+      : desktopCards.map((c) => ({ ...c, ctaHref: "/nutrition-science" }));
+
   return (
     <div className="font-jakarta">
       {/* DESKTOP VIEW (matches 1st image) */}
       <div className="hidden lg:block mt-14 pt-12 border-t border-[#EFECE6]">
         <div className="text-center max-w-2xl mx-auto mb-9">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8B5E2B] mb-2">
-            PURITY BEYOND STANDARDS
+            {whyEyebrow}
           </p>
           <h2 className="font-playfair text-[32px] font-bold text-[#122911] leading-tight">
-            Why Discerning Families Choose
-            <br />
-            Dry Munch
+            {whyHeading}
           </h2>
           <p className="text-xs text-[#6A6F68] leading-relaxed mt-3">
-            We bridge direct harvest orchards with groundbreaking sub-ambient
-            dehydration science, delivering real superfoods without chemical
-            compromises.
+            {whySubtitle}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-5">
-          {desktopCards.map((card) => (
+          {resolvedDesktopCards.map((card) => (
             <div
               key={card.id}
               className="bg-white rounded-[20px] border border-[#ECE8DF] p-6 shadow-2xs flex flex-col justify-between"
@@ -103,7 +124,7 @@ const CartWhyChooseSection = () => {
 
               {card.cta && (
                 <Link
-                  href="/nutrition-science"
+                  href={card.ctaHref}
                   className="inline-block text-[11px] font-bold text-[#8B5E2B] hover:text-[#122911] mt-4 transition-colors"
                 >
                   {card.cta}
@@ -117,7 +138,7 @@ const CartWhyChooseSection = () => {
       {/* MOBILE VIEW (matches 3rd image) */}
       <div className="lg:hidden space-y-3.5">
         <h2 className="font-playfair text-lg font-bold text-[#122911] pt-1">
-          Why Families Trust Dry Munch
+          {whyMobileHeading}
         </h2>
 
         <div className="grid grid-cols-2 gap-2.5">

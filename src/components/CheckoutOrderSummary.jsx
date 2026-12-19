@@ -29,9 +29,11 @@ const CheckoutOrderSummary = ({
   totalPayable: propTotalPayable,
   onPlaceOrder,
   isSubmitting = false,
+  isOtpVerified = false,
 }) => {
   const [isMobileExpanded, setIsMobileExpanded] = useState(true);
   const { config } = useSiteConfig();
+  const checkoutCfg = config?.pages?.checkout || {};
 
   const hotlinePhone = config?.header?.topbar?.hotline_phone || "+880 1711-254867";
   const hotlineDigits = hotlinePhone.replace(/[^\d+]/g, "");
@@ -77,7 +79,7 @@ const CheckoutOrderSummary = ({
   };
 
   return (
-    <div className="space-y-4 font-jakarta lg:sticky lg:top-24">
+    <div className="space-y-4 font-jakarta lg:sticky lg:top-36">
       {/* MOBILE COLLAPSIBLE HARVEST BASKET (< lg) */}
       <div className="lg:hidden bg-white rounded-2xl border border-[#ECE8DF] p-3.5 shadow-2xs">
         <button
@@ -209,7 +211,7 @@ const CheckoutOrderSummary = ({
             <span className="text-[#8B5E2B] text-sm">🧺</span>
             <div>
               <h2 className="font-playfair text-lg font-bold text-[#122911] leading-tight">
-                Harvest Basket
+                {checkoutCfg.basket_title || "Harvest Basket"}
               </h2>
               <p className="text-[10px] text-[#7A7E78]">
                 {totalUnits} Artisanal {totalUnits === 1 ? "Item" : "Items"} in
@@ -222,7 +224,7 @@ const CheckoutOrderSummary = ({
             href="/cart"
             className="text-[10.5px] font-bold text-[#5C635A] hover:text-[#122911] underline underline-offset-2"
           >
-            Edit Cart
+            {checkoutCfg.edit_cart_label || "Edit Cart"}
           </Link>
         </div>
 
@@ -315,31 +317,31 @@ const CheckoutOrderSummary = ({
         )}
 
         {/* Dark Green Vacuum Microwave Dried Info Box */}
-        <div className="rounded-2xl bg-[#0D3314] text-white p-4 mb-4">
-          <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#C7DEC9] mb-1">
-            ✦ VACUUM MICROWAVE DRIED
-          </p>
-          <p className="text-[10px] text-[#E3EFE4] leading-[1.55] mb-3">
-            Processed under vacuum pressure at 40°C in Dhaka processing plant.
-            Preserves 98% bioactive vitamins, vitamin C, and enzymes with 0%
-            added cane sugar or sulfites.
-          </p>
+        {checkoutCfg.vacuum_box_enabled !== false && (
+          <div className="rounded-2xl bg-[#0D3314] text-white p-4 mb-4">
+            <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#C7DEC9] mb-1">
+              {checkoutCfg.vacuum_box_eyebrow || "✦ VACUUM MICROWAVE DRIED"}
+            </p>
+            <p className="text-[10px] text-[#E3EFE4] leading-[1.55] mb-3">
+              {checkoutCfg.vacuum_box_text || "Processed under vacuum pressure at 40°C in Dhaka processing plant. Preserves 98% bioactive vitamins, vitamin C, and enzymes with 0% added cane sugar or sulfites."}
+            </p>
 
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-white/10 py-2 px-1.5">
-              <p className="text-xs font-extrabold text-[#FBBF48]">0%</p>
-              <p className="text-[8.5px] text-[#DCE8DD] mt-0.5">Added Sugar</p>
-            </div>
-            <div className="rounded-xl bg-white/10 py-2 px-1.5">
-              <p className="text-xs font-extrabold text-white">98%</p>
-              <p className="text-[8.5px] text-[#DCE8DD] mt-0.5">Nutrient Ret.</p>
-            </div>
-            <div className="rounded-xl bg-white/10 py-2 px-1.5">
-              <p className="text-xs font-extrabold text-white">12 Mo</p>
-              <p className="text-[8.5px] text-[#DCE8DD] mt-0.5">Shelf Life</p>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-white/10 py-2 px-1.5">
+                <p className="text-xs font-extrabold text-[#FBBF48]">0%</p>
+                <p className="text-[8.5px] text-[#DCE8DD] mt-0.5">Added Sugar</p>
+              </div>
+              <div className="rounded-xl bg-white/10 py-2 px-1.5">
+                <p className="text-xs font-extrabold text-white">98%</p>
+                <p className="text-[8.5px] text-[#DCE8DD] mt-0.5">Nutrient Ret.</p>
+              </div>
+              <div className="rounded-xl bg-white/10 py-2 px-1.5">
+                <p className="text-xs font-extrabold text-white">12 Mo</p>
+                <p className="text-[8.5px] text-[#DCE8DD] mt-0.5">Shelf Life</p>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Totals Breakdown */}
         <div className="space-y-2 text-[11px] pb-3.5 border-b border-[#EFECE6]">
@@ -398,6 +400,24 @@ const CheckoutOrderSummary = ({
           </div>
         </div>
 
+        {/* OTP Verification Status Notice */}
+        {hasItems && (
+          <div
+            className={`mb-2.5 rounded-xl px-3 py-2 text-[10px] font-bold flex items-center gap-2 border ${
+              isOtpVerified
+                ? "bg-[#EEF5EE] border-[#BFE0C1] text-[#1D4722]"
+                : "bg-[#FDF2D6] border-[#F0D593] text-[#8A5A14]"
+            }`}
+          >
+            <span className="shrink-0">{isOtpVerified ? "✓" : "🔒"}</span>
+            <span>
+              {isOtpVerified
+                ? "Mobile number OTP verified — ready to confirm order"
+                : "SMS or WhatsApp OTP verification required before placing order"}
+            </span>
+          </div>
+        )}
+
         {/* Confirm & Place Order CTA */}
         <button
           type="button"
@@ -411,41 +431,42 @@ const CheckoutOrderSummary = ({
           <span>
             {isSubmitting
               ? "Processing Order..."
-              : `Confirm & Place Order (৳${totalPayable.toLocaleString()} BDT)`}
+              : `${checkoutCfg.place_order_label || "Confirm & Place Order"} (৳${totalPayable.toLocaleString()} BDT)`}
           </span>
           <span>→</span>
         </button>
 
         <p className="text-[9.5px] text-center text-[#7A7E78] mt-2.5">
-          🛡 Money-Back Freshness Guarantee if vacuum seal is breached.
+          {checkoutCfg.guarantee_note || "🛡 Money-Back Freshness Guarantee if vacuum seal is breached."}
         </p>
 
         {/* Instant Help Box */}
-        <div className="mt-4 rounded-2xl bg-[#FAF9F5] border border-[#ECE8DF] p-3.5">
-          <p className="text-[11px] font-bold text-[#122911] mb-1">
-            🎧 Need Instant Help Ordering?
-          </p>
-          <p className="text-[9.5px] text-[#6A6F68] leading-[1.5] mb-3">
-            Direct concierge line open 9 AM – 10 PM. Our food scientists can
-            guide diabetic-friendly portions or bulk wedding/corporate gifting.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`tel:${hotlineDigits}`}
-              className="px-3 py-1.5 rounded-lg bg-white border border-[#E2DDD2] text-[10px] font-bold text-[#122911] hover:border-[#122911]"
-            >
-              📞 {hotlinePhone}
-            </a>
-            <a
-              href={`https://wa.me/${whatsappDigits}`}
-              target="_blank"
-              rel="noreferrer"
-              className="px-3 py-1.5 rounded-lg bg-[#EEF5EE] border border-[#CBE0CC] text-[10px] font-bold text-[#1D4722] hover:bg-[#E2EFE2]"
-            >
-              💬 WhatsApp Concierge
-            </a>
+        {checkoutCfg.help_box_enabled !== false && (
+          <div className="mt-4 rounded-2xl bg-[#FAF9F5] border border-[#ECE8DF] p-3.5">
+            <p className="text-[11px] font-bold text-[#122911] mb-1">
+              {checkoutCfg.help_box_title || "🎧 Need Instant Help Ordering?"}
+            </p>
+            <p className="text-[9.5px] text-[#6A6F68] leading-[1.5] mb-3">
+              {checkoutCfg.help_box_text || "Direct concierge line open 9 AM – 10 PM. Our food scientists can guide diabetic-friendly portions or bulk wedding/corporate gifting."}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={`tel:${hotlineDigits}`}
+                className="px-3 py-1.5 rounded-lg bg-white border border-[#E2DDD2] text-[10px] font-bold text-[#122911] hover:border-[#122911]"
+              >
+                📞 {hotlinePhone}
+              </a>
+              <a
+                href={`https://wa.me/${whatsappDigits}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-[#EEF5EE] border border-[#CBE0CC] text-[10px] font-bold text-[#1D4722] hover:bg-[#E2EFE2]"
+              >
+                💬 WhatsApp Concierge
+              </a>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* MOBILE URGENT ASSISTANCE CARD (< lg) */}
@@ -474,9 +495,9 @@ const CheckoutOrderSummary = ({
           <span className="text-sm text-[#8B5E2B]">🍃</span>
           <div>
             <p className="text-[10.5px] font-bold text-[#122911]">
-              Zero Chemicals
+              {checkoutCfg.badge1_title || "Zero Chemicals"}
             </p>
-            <p className="text-[9px] text-[#7A7E78]">No artificial sulfur</p>
+            <p className="text-[9px] text-[#7A7E78]">{checkoutCfg.badge1_sub || "No artificial sulfur"}</p>
           </div>
         </div>
 
@@ -484,9 +505,9 @@ const CheckoutOrderSummary = ({
           <span className="text-sm text-[#2E7D32]">🧪</span>
           <div>
             <p className="text-[10.5px] font-bold text-[#122911]">
-              Lab Verified
+              {checkoutCfg.badge2_title || "Lab Verified"}
             </p>
-            <p className="text-[9px] text-[#7A7E78]">BSTI ISO-17025 test</p>
+            <p className="text-[9px] text-[#7A7E78]">{checkoutCfg.badge2_sub || "BSTI ISO-17025 test"}</p>
           </div>
         </div>
       </div>

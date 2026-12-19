@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
+use App\Models\OtpVerification;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\SiteSettingService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -131,12 +135,15 @@ class OtpAndCheckoutApiTest extends TestCase
         $variant500 = $strawberry->variants()->where('weight_label', '500g')->first();
         $variant500->update(['stock_qty' => 2]);
 
-        // Ordering more than available stock returns 409 Conflict
+        $otpToken = $this->issueVerifiedOtpToken('01711112222');
+
+        // Ordering more than available stock returns 409 Conflict (and does NOT consume the OTP token)
         $this->postJson('/api/v1/orders', [
             'customer' => ['first_name' => 'A', 'last_name' => 'B', 'phone' => '01711112222'],
             'address' => ['street' => 'Road 1', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Gulshan', 'post_code' => '1212'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'bkash',
+            'otp_verification_token' => $otpToken,
             'items' => [['product_slug' => 'panchagarh-strawberry', 'weight' => '500g', 'quantity' => 5]],
         ])->assertStatus(409);
 
@@ -146,6 +153,7 @@ class OtpAndCheckoutApiTest extends TestCase
             'address' => ['street' => 'Road 1', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Gulshan', 'post_code' => '1212'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'bkash',
+            'otp_verification_token' => $otpToken,
             'items' => [['product_slug' => 'panchagarh-strawberry', 'weight' => '500g', 'quantity' => 2]],
         ])->assertStatus(201)
             ->assertJsonPath('order.total_payable_bdt', 2480)
@@ -169,5 +177,131 @@ class OtpAndCheckoutApiTest extends TestCase
         ])->assertStatus(200)
             ->assertJsonPath('payment_status', 'paid')
             ->assertJsonPath('order_status', 'confirmed');
+    }
+
+    public function test_order_cannot_be_placed_without_valid_sms_or_whatsapp_otp(): void
+    {
+        $basePayload = fn (string $phone, ?string $token = null) => array_filter([
+            'customer' => [
+                'first_name' => 'Tanvir',
+                'last_name' => 'Ahmed',
+                'phone' => $phone,
+            ],
+            'address' => [
+                'street' => 'Road 7, Banani',
+                'district' => 'Dhaka (ঢাকা)',
+                'thana' => 'Banani',
+                'post_code' => '1213',
+            ],
+            'delivery_zone' => 'dhaka',
+            'payment_method' => 'cod',
+            'otp_verification_token' => $token,
+            'items' => [
+                [
+                    'product_slug' => 'rajshahi-amrapali-mango',
+                    'weight' => '250g',
+                    'quantity' => 1,
+                ],
+            ],
+        ], fn ($v) => $v !== null);
+
+        // Missing token rejected
+        $this->postJson('/api/v1/orders', $basePayload('01711112222'))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['otp_verification_token']);
+        $this->assertSame(0, Order::count());
+
+        // Forged token rejected
+        $this->postJson('/api/v1/orders', $basePayload('01711112222', 'forged-token-123456'))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['otp_verification_token']);
+        $this->assertSame(0, Order::count());
+
+        // Token belonging to another phone rejected
+        $otherPhoneToken = $this->issueVerifiedOtpToken('01711112222', 'sms');
+        $this->postJson('/api/v1/orders', $basePayload('01833334444', $otherPhoneToken))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['otp_verification_token']);
+        $this->assertSame(0, Order::count());
+
+        // Expired verification rejected (> 30 minutes old)
+        $expiredToken = $this->issueVerifiedOtpToken('01744445555', 'sms');
+        OtpVerification::where('verification_token', $expiredToken)
+            ->update(['verified_at' => now()->subMinutes(31)]);
+        $this->postJson('/api/v1/orders', $basePayload('01744445555', $expiredToken))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['otp_verification_token']);
+        $this->assertSame(0, Order::count());
+
+        // End-to-end WhatsApp OTP verification succeeds
+        $waSend = $this->postJson('/api/v1/otp/send', [
+            'phone' => '01766667777',
+            'channel' => 'whatsapp',
+        ])->assertStatus(200)
+            ->assertJsonPath('channel', 'whatsapp');
+
+        $waVerify = $this->postJson('/api/v1/otp/verify', [
+            'phone' => '01766667777',
+            'code' => $waSend->json('dev_otp'),
+        ])->assertStatus(200)
+            ->assertJsonPath('verified', true);
+
+        $this->postJson('/api/v1/orders', $basePayload('01766667777', $waVerify->json('verification_token')))
+            ->assertStatus(201)
+            ->assertJsonPath('order.phone_verified', true)
+            ->assertJsonPath('order.order_status', 'confirmed');
+    }
+
+    public function test_sms_and_whatsapp_channel_toggles_are_enforced_independently_and_cannot_both_be_disabled(): void
+    {
+        $settings = app(SiteSettingService::class);
+
+        // SMS disabled, WhatsApp enabled
+        $settings->set('sms.public', [
+            'otp_enabled' => false,
+            'whatsapp_enabled' => true,
+        ], 'sms', false, true);
+
+        $this->postJson('/api/v1/otp/send', [
+            'phone' => '01712345601',
+            'channel' => 'sms',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/otp/send', [
+            'phone' => '01712345601',
+            'channel' => 'whatsapp',
+        ])->assertStatus(200)
+            ->assertJsonPath('channel', 'whatsapp');
+
+        // SMS enabled, WhatsApp disabled
+        $settings->set('sms.public', [
+            'otp_enabled' => true,
+            'whatsapp_enabled' => false,
+        ], 'sms', false, true);
+
+        $this->postJson('/api/v1/otp/send', [
+            'phone' => '01712345602',
+            'channel' => 'whatsapp',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/otp/send', [
+            'phone' => '01712345602',
+            'channel' => 'sms',
+        ])->assertStatus(200)
+            ->assertJsonPath('channel', 'sms');
+
+        // Admin cannot disable both channels
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($admin)
+            ->post('/admin/integrations/sms', [
+                'otp_enabled' => '0',
+                'whatsapp_enabled' => '0',
+                'provider' => 'log',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('otp_enabled');
+
+        $resolved = $settings->getResolvedSmsPublic();
+        $this->assertTrue($resolved['otp_enabled'] || $resolved['whatsapp_enabled']);
     }
 }

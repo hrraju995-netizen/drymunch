@@ -3,12 +3,11 @@
 import React from "react";
 import Link from "next/link";
 import { customerReviewsData } from "./../data/customerReviewsData";
-import { DEFAULT_SITE_CONFIG, useSiteConfig } from "../context/SiteConfigContext";
+import { useSiteConfig } from "../context/SiteConfigContext";
 
 const CashOnDelivery = ({ data = customerReviewsData.cashOnDelivery }) => {
   const { config, loaded } = useSiteConfig();
   const sec = config?.sections?.home?.cod || {};
-  const defSec = DEFAULT_SITE_CONFIG.sections.home.cod;
   const sc = config?.theme?.section_colors || {};
 
   if (!data || (loaded && sec.enabled === false)) return null;
@@ -21,7 +20,7 @@ const CashOnDelivery = ({ data = customerReviewsData.cashOnDelivery }) => {
   const outsideDays = shippingCfg.estimated_outside_days || "48–72 Hours";
   const hotlinePhone = config?.header?.topbar?.hotline_phone || config?.footer?.phone || data.phoneNumber;
   const ctaHref = (loaded && sec.cta_href) ? sec.cta_href : (data.ctaHref || "/category");
-  const ctaLabel = (loaded && sec.cta_label && sec.cta_label !== defSec.cta_label) ? sec.cta_label : data.ctaText;
+  const ctaLabel = (loaded && sec.cta_label) ? sec.cta_label : data.ctaText;
 
   return (
     <section className="w-full bg-[#FAF9F5] font-jakarta pb-16 sm:pb-20">
@@ -59,11 +58,11 @@ const CashOnDelivery = ({ data = customerReviewsData.cashOnDelivery }) => {
               </div>
 
               <h2 className="font-playfair text-2xl sm:text-3xl lg:text-[36px] font-bold text-white leading-tight mb-3">
-                {loaded && sec.heading && sec.heading !== defSec.heading ? sec.heading : data.heading}
+                {loaded && sec.heading ? sec.heading : data.heading}
               </h2>
 
               <p className="text-xs sm:text-[13.5px] text-[#C7D5C9] leading-[1.65] mb-6">
-                {loaded && sec.description && sec.description !== defSec.description ? sec.description : data.description}
+                {loaded && sec.description ? sec.description : data.description}
               </p>
 
               {/* Delivery Speed & Fee Meta */}
@@ -111,7 +110,7 @@ const CashOnDelivery = ({ data = customerReviewsData.cashOnDelivery }) => {
             <div className="flex flex-col items-stretch sm:items-end gap-3 shrink-0 lg:min-w-[260px]">
               <div className="w-full sm:w-[260px] rounded-2xl bg-white/[0.07] border border-white/15 px-5 py-4 text-center backdrop-blur-2xs">
                 <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#B8C9BA] mb-1">
-                  {data.assistanceLabel}
+                  {loaded && sec.assistance_label ? sec.assistance_label : data.assistanceLabel}
                 </p>
                 <a
                   href={`tel:${String(hotlinePhone).replace(/[^+\d]/g, "")}`}
@@ -120,7 +119,7 @@ const CashOnDelivery = ({ data = customerReviewsData.cashOnDelivery }) => {
                   {hotlinePhone}
                 </a>
                 <p className="text-[10px] text-[#9FB2A2] mt-1">
-                  {data.hoursLabel}
+                  {loaded && sec.hours_label ? sec.hours_label : data.hoursLabel}
                 </p>
               </div>
 

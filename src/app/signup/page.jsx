@@ -15,10 +15,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 const SignupPage = ({ onSignupSuccess }) => {
   const router = useRouter();
   const { user, register } = useAuth();
+  const { config } = useSiteConfig();
+  const otherCfg = config?.pages?.other || {};
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -99,14 +102,13 @@ const SignupPage = ({ onSignupSuccess }) => {
           {/* Top Eyebrow & Heading */}
           <div className="text-center mb-5 sm:mb-7">
             <p className="text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#8B5E2B] mb-1.5 sm:mb-2">
-              HARVEST MEMBER ACCOUNT
+              {otherCfg.signup_eyebrow || "HARVEST MEMBER ACCOUNT"}
             </p>
             <h1 className="font-playfair text-[28px] sm:text-4xl font-bold text-[#122911] leading-tight tracking-tight mb-1.5">
-              Create Your Account
+              {otherCfg.signup_heading || "Create Your Account"}
             </h1>
             <p className="text-xs sm:text-[13px] text-[#5C635A] leading-relaxed">
-              Join Dry Munch to track orders, save favorites, and get fresh
-              orchard batch alerts.
+              {otherCfg.signup_subtitle || "Join Dry Munch to track orders, save favorites, and get fresh orchard batch alerts."}
             </p>
           </div>
 
@@ -289,7 +291,7 @@ const SignupPage = ({ onSignupSuccess }) => {
                 className="w-full h-11 rounded-xl bg-[#122911] hover:bg-[#1B3B19] disabled:opacity-60 text-white text-xs sm:text-[13px] font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer mt-1"
               >
                 <span>
-                  {isSubmitting ? "Creating Account..." : "Create Account"}
+                  {isSubmitting ? "Creating Account..." : (otherCfg.signup_btn_label || "Create Account")}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -298,12 +300,12 @@ const SignupPage = ({ onSignupSuccess }) => {
             {/* Footer Switch to Login */}
             <div className="mt-5 pt-4 border-t border-[#F2EFE7] text-center">
               <p className="text-xs text-[#5C635A]">
-                Already have an account?{" "}
+                {otherCfg.signup_switch_text || "Already have an account?"}{" "}
                 <Link
                   href="/login"
                   className="font-bold text-[#122911] hover:text-[#2E7D32] underline underline-offset-2"
                 >
-                  Sign In
+                  {otherCfg.signup_switch_cta || "Sign In"}
                 </Link>
               </p>
             </div>
@@ -312,7 +314,7 @@ const SignupPage = ({ onSignupSuccess }) => {
           {/* Trust Note */}
           <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-[#7A7E78]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D32] shrink-0" />
-            <span>100% Pure Freeze-Dried Harvest • Secure Account</span>
+            <span>{otherCfg.signup_trust_note || "100% Pure Freeze-Dried Harvest • Secure Account"}</span>
           </div>
         </div>
       </div>

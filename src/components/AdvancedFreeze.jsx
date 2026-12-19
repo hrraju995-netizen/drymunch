@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import AdvancedFreezeCrad from "./AdvancedFreezeCrad";
-import { DEFAULT_SITE_CONFIG, useSiteConfig } from "../context/SiteConfigContext";
+import { useSiteConfig } from "../context/SiteConfigContext";
 
 const comparisonCards = [
   {
@@ -100,7 +100,53 @@ const AdvancedFreeze = () => {
   const [isPaused, setIsPaused] = useState(false);
   const touchStartXRef = useRef(null);
 
-  const totalSlides = comparisonCards.length;
+  const { config, loaded } = useSiteConfig();
+  const sec = config?.sections?.home?.freeze_drying || {};
+  const sc = config?.theme?.section_colors || {};
+
+  const resolvedCards = useMemo(() => {
+    if (!loaded || !Array.isArray(sec.cards) || sec.cards.length === 0) {
+      return comparisonCards;
+    }
+    return sec.cards.map((card, idx) => {
+      const fallback = comparisonCards[idx] || comparisonCards[comparisonCards.length - 1];
+      const isHighlight = Boolean(card.badge) || card.id === "freeze-drying" || idx === sec.cards.length - 1;
+      const lines = typeof card.points_text === "string"
+        ? card.points_text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+        : [];
+      const points = lines.length > 0
+        ? lines.map((line, pIdx) => {
+            if (isHighlight) {
+              const colonIdx = line.indexOf(":");
+              if (colonIdx > 0) {
+                return {
+                  icon: "star",
+                  boldPrefix: line.slice(0, colonIdx + 1),
+                  text: line.slice(colonIdx + 1).trim(),
+                };
+              }
+              return { icon: "star", text: line };
+            }
+            const iconFallback = fallback?.points?.[pIdx]?.icon || (idx === 1 ? (pIdx === 0 ? "check" : pIdx === lines.length - 1 ? "dash" : "cross") : "cross");
+            return { icon: iconFallback, text: line };
+          })
+        : fallback.points;
+
+      return {
+        id: card.id || fallback.id || `card-${idx}`,
+        tag: card.tag || fallback.tag,
+        badge: card.badge !== undefined ? card.badge : fallback.badge,
+        topIcon: card.topIcon || fallback.topIcon,
+        title: card.title || fallback.title,
+        subtitle: card.subtitle || fallback.subtitle,
+        points,
+        integrityPercent: Number(card.integrityPercent ?? fallback.integrityPercent ?? 0),
+        integrityLabel: card.integrityLabel || fallback.integrityLabel,
+      };
+    });
+  }, [loaded, sec.cards]);
+
+  const totalSlides = resolvedCards.length;
 
   useEffect(() => {
     if (isPaused || typeof window === "undefined") return;
@@ -135,16 +181,11 @@ const AdvancedFreeze = () => {
     setIsPaused(false);
   };
 
-  const { config, loaded } = useSiteConfig();
-  const sec = config?.sections?.home?.freeze_drying || {};
-  const defSec = DEFAULT_SITE_CONFIG.sections.home.freeze_drying;
-  const sc = config?.theme?.section_colors || {};
-
   if (loaded && sec.enabled === false) return null;
 
-  const isCustomHeading = loaded && sec.heading && sec.heading !== defSec.heading;
-  const isCustomDesc = loaded && sec.description && sec.description !== defSec.description;
-  const isCustomPill = loaded && sec.validation_pill && sec.validation_pill !== defSec.validation_pill;
+  const isCustomHeading = loaded && Boolean(sec.heading);
+  const isCustomDesc = loaded && Boolean(sec.description);
+  const isCustomPill = loaded && Boolean(sec.validation_pill);
   const freezeBg = sc.freeze_bg && sc.freeze_bg.toUpperCase() !== "#FFFFFF" && sc.freeze_bg.toUpperCase() !== "#FAF9F5" ? sc.freeze_bg : undefined;
 
   return (
@@ -207,7 +248,7 @@ const AdvancedFreeze = () => {
               className="flex transition-transform duration-500 ease-out"
               style={{ transform: `translateX(-${activeSlide * 100}%)` }}
             >
-              {comparisonCards.map((item) => (
+              {resolvedCards.map((item) => (
                 <div key={item.id} className="w-full shrink-0 flex">
                   <AdvancedFreezeCrad item={item} />
                 </div>
@@ -217,7 +258,7 @@ const AdvancedFreeze = () => {
 
           {/* Slider Dots */}
           <div className="flex items-center justify-center gap-2 mt-4">
-            {comparisonCards.map((card, idx) => {
+            {resolvedCards.map((card, idx) => {
               const isCurrent = activeSlide === idx;
               return (
                 <button
@@ -238,7 +279,7 @@ const AdvancedFreeze = () => {
 
         {/* Tablet 2-Column & Desktop 3-Column Grid (sm+) */}
         <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-          {comparisonCards.map((item) => (
+          {resolvedCards.map((item) => (
             <AdvancedFreezeCrad key={item.id} item={item} />
           ))}
         </div>

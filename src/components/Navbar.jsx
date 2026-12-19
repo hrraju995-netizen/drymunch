@@ -38,6 +38,8 @@ const Navbar = () => {
     navbarCfg.search_placeholder ||
     "Search pure dried mango, strawberry, pineapple...";
   const helpOrdersLabel = navbarCfg.help_orders_label || "Help & Orders";
+  const helpOrdersHours = navbarCfg.help_orders_hours || "9 AM - 10 PM";
+  const cartLabel = navbarCfg.cart_label || "Cart";
   const logoSrc = navbarCfg.logo_url || mainLogo;
   const navBgOverride = sc.navbar_bg && sc.navbar_bg.toUpperCase() !== "#FAF9F5" ? sc.navbar_bg : undefined;
   const navTextOverride = sc.navbar_text && sc.navbar_text.toUpperCase() !== "#122911" ? sc.navbar_text : undefined;
@@ -228,7 +230,7 @@ const Navbar = () => {
                     {helpOrdersLabel}
                   </span>
                   <span className="text-[11px] font-medium text-[#7A7E78] mt-0.5">
-                    9 AM - 10 PM
+                    {helpOrdersHours}
                   </span>
                 </div>
               </Link>
@@ -247,7 +249,7 @@ const Navbar = () => {
                 </div>
                 <div className="flex flex-col text-left leading-tight">
                   <span className="text-[11px] font-medium text-[#666B64]">
-                    Cart
+                    {cartLabel}
                   </span>
                   <span className="text-[14px] sm:text-[15px] font-extrabold text-[#122911]">
                     ৳{subtotal.toLocaleString()}
@@ -427,7 +429,7 @@ const Navbar = () => {
                 className="w-full py-2.5 px-4 rounded-xl bg-[#EEF5EE] text-[#1D4722] font-bold flex items-center gap-2"
               >
                 <Headphones className="w-4 h-4" />
-                <span>{helpOrdersLabel} (9 AM - 10 PM)</span>
+                <span>{helpOrdersLabel} ({helpOrdersHours})</span>
               </Link>
             </div>
           </aside>

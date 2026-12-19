@@ -35,6 +35,7 @@ class AdminBulkPreviewNotificationsTest extends TestCase
             'address' => ['street' => 'Road 4, Dhanmondi', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Dhanmondi', 'post_code' => '1209'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01711001122'),
             'items' => [['product_slug' => 'rajshahi-amrapali-mango', 'weight' => '250g', 'quantity' => 1]],
         ])->assertStatus(201)->json('order');
 
@@ -43,6 +44,7 @@ class AdminBulkPreviewNotificationsTest extends TestCase
             'address' => ['street' => 'Sector 7, Uttara', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Uttara', 'post_code' => '1230'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01811002233'),
             'items' => [['product_slug' => 'srimangal-pineapple', 'weight' => '250g', 'quantity' => 2]],
         ])->assertStatus(201)->json('order');
 
@@ -157,6 +159,7 @@ class AdminBulkPreviewNotificationsTest extends TestCase
             'address' => ['street' => 'Mirpur 10', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Mirpur', 'post_code' => '1216'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01722334455'),
             'items' => [['product_slug' => 'rajshahi-amrapali-mango', 'weight' => '250g', 'quantity' => 1]],
         ])->assertStatus(201);
 

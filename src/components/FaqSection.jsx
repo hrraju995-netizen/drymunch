@@ -5,9 +5,13 @@ import React, { useEffect, useState } from "react";
 import { faqData } from "./../data/faqData";
 import { apiFetch } from "@/lib/api";
 
-const FaqSection = ({ data = faqData }) => {
+const FaqSection = ({ data = faqData, headingConfig = null }) => {
   const [openId, setOpenId] = useState(null);
   const [faqItems, setFaqItems] = useState(data.items);
+  const eyebrow = headingConfig?.eyebrow || data.eyebrow;
+  const headingLine1 = headingConfig?.heading_1 || data.headingLine1;
+  const headingLine2 = headingConfig?.heading_2 || data.headingLine2;
+  const subtitle = headingConfig?.subtitle || data.subtitle;
 
   useEffect(() => {
     let active = true;
@@ -35,17 +39,17 @@ const FaqSection = ({ data = faqData }) => {
           {/* Centered Header */}
           <div className="text-center max-w-[560px] mx-auto mb-7 sm:mb-9 md:mb-10 lg:mb-10 xl:mb-11">
             <p className="text-[9px] sm:text-[9.5px] md:text-[10px] font-bold uppercase tracking-[0.14em] text-[#8B5E2B] mb-2">
-              {data.eyebrow}
+              {eyebrow}
             </p>
 
             <h2 className="font-playfair text-[25px] min-[400px]:text-[28px] sm:text-[32px] md:text-[34px] lg:text-[40px] font-bold text-[#122911] leading-[1.15] tracking-tight mb-2.5">
-              {data.headingLine1}
+              {headingLine1}
               <br />
-              {data.headingLine2}
+              {headingLine2}
             </h2>
 
             <p className="text-[11px] sm:text-[11.5px] md:text-[12px] lg:text-[12.5px] text-[#6A6F68] leading-[1.6] max-w-[480px] mx-auto">
-              {data.subtitle}
+              {subtitle}
             </p>
           </div>
 

@@ -261,8 +261,9 @@ class AdminPanelController extends Controller
         $rootCategories = Category::whereNull('parent_id')->orderBy('sort_order')->orderBy('name')->get();
         $subCategories = Category::whereNotNull('parent_id')->orderBy('sort_order')->orderBy('name')->get();
         $brands = Brand::orderBy('name')->get();
+        $sidebarCfg = app(\App\Services\SiteSettingService::class)->getMerged('pages.shop')['sidebar'] ?? [];
 
-        return view('admin.product-form', compact('product', 'rootCategories', 'subCategories', 'brands'));
+        return view('admin.product-form', compact('product', 'rootCategories', 'subCategories', 'brands', 'sidebarCfg'));
     }
 
     public function productStore(Request $request): RedirectResponse
@@ -271,6 +272,11 @@ class AdminPanelController extends Controller
             'title' => ['required', 'string', 'max:160'],
             'origin_tag' => ['nullable', 'string', 'max:100'],
             'sub_origin' => ['nullable', 'string', 'max:100'],
+            'top_pill' => ['nullable', 'string', 'max:100'],
+            'top_badge' => ['nullable', 'string', 'max:60'],
+            'metrics_csv' => ['nullable', 'string', 'max:400'],
+            'focus_ids' => ['nullable', 'array'],
+            'focus_ids.*' => ['string', 'max:60'],
             'location_pill' => ['nullable', 'string', 'max:140'],
             'batch_code' => ['nullable', 'string', 'max:100'],
             'region_id' => ['nullable', 'string', 'max:60'],
@@ -356,7 +362,8 @@ class AdminPanelController extends Controller
                 'title' => $validated['title'],
                 'origin_tag' => $originTag,
                 'sub_origin' => ($validated['sub_origin'] ?? null) ?: $originTag,
-                'top_pill' => $originTag,
+                'top_pill' => trim((string) ($validated['top_pill'] ?? '')) ?: $originTag,
+                'top_badge' => trim((string) ($validated['top_badge'] ?? '')) ?: null,
                 'location_pill' => ($validated['location_pill'] ?? null) ?: ucfirst($regionId) . ' Harvest',
                 'region_id' => $regionId,
                 'category_type' => $categoryType,
@@ -368,8 +375,10 @@ class AdminPanelController extends Controller
                 'short_description' => $shortDesc,
                 'full_description' => $fullDesc,
                 'tags' => ['0% Sugar Added', 'Freeze-Dried'],
-                'metrics' => ['0% Added Sugar', '98% Nutrient Lock'],
-                'focus_ids' => ['immunity'],
+                'metrics' => !empty($validated['metrics_csv'])
+                    ? array_values(array_filter(array_map('trim', explode(',', $validated['metrics_csv']))))
+                    : ['0% Added Sugar', '98% Nutrient Lock'],
+                'focus_ids' => !empty($validated['focus_ids']) ? array_values($validated['focus_ids']) : ['immunity'],
                 'stock_status' => $totalStock <= 0 ? 'Out of Stock' : ($totalStock <= 25 ? 'Limited Harvest' : 'In Stock'),
                 'is_sugar_free' => $request->has('is_sugar_free') ? $request->boolean('is_sugar_free') : true,
                 'is_featured' => $request->has('is_featured') ? $request->boolean('is_featured') : true,
@@ -456,8 +465,9 @@ class AdminPanelController extends Controller
         $rootCategories = Category::whereNull('parent_id')->orderBy('sort_order')->orderBy('name')->get();
         $subCategories = Category::whereNotNull('parent_id')->orderBy('sort_order')->orderBy('name')->get();
         $brands = Brand::orderBy('name')->get();
+        $sidebarCfg = app(\App\Services\SiteSettingService::class)->getMerged('pages.shop')['sidebar'] ?? [];
 
-        return view('admin.product-form', compact('product', 'rootCategories', 'subCategories', 'brands'));
+        return view('admin.product-form', compact('product', 'rootCategories', 'subCategories', 'brands', 'sidebarCfg'));
     }
 
     public function productFullUpdate(Request $request, int $id): RedirectResponse
@@ -467,6 +477,12 @@ class AdminPanelController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'origin_tag' => ['nullable', 'string', 'max:100'],
+            'sub_origin' => ['nullable', 'string', 'max:100'],
+            'top_pill' => ['nullable', 'string', 'max:100'],
+            'top_badge' => ['nullable', 'string', 'max:60'],
+            'metrics_csv' => ['nullable', 'string', 'max:400'],
+            'focus_ids' => ['nullable', 'array'],
+            'focus_ids.*' => ['string', 'max:60'],
             'location_pill' => ['nullable', 'string', 'max:140'],
             'batch_code' => ['nullable', 'string', 'max:100'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
@@ -527,6 +543,15 @@ class AdminPanelController extends Controller
             $product->update([
                 'title' => $validated['title'],
                 'origin_tag' => $originTag,
+                'sub_origin' => $request->has('sub_origin') ? (trim((string) ($validated['sub_origin'] ?? '')) ?: $product->sub_origin) : $product->sub_origin,
+                'top_pill' => $request->has('top_pill') ? (trim((string) ($validated['top_pill'] ?? '')) ?: $product->top_pill) : $product->top_pill,
+                'top_badge' => $request->has('top_badge') ? (trim((string) ($validated['top_badge'] ?? '')) ?: null) : $product->top_badge,
+                'metrics' => $request->has('metrics_csv')
+                    ? array_values(array_filter(array_map('trim', explode(',', (string) ($validated['metrics_csv'] ?? '')))))
+                    : $product->metrics,
+                'focus_ids' => $request->has('focus_ids')
+                    ? array_values($validated['focus_ids'] ?? [])
+                    : $product->focus_ids,
                 'location_pill' => ($validated['location_pill'] ?? null) ?: $product->location_pill,
                 'batch_code' => ($validated['batch_code'] ?? null) ?: $product->batch_code,
                 'category_id' => !empty($validated['category_id']) ? (int) $validated['category_id'] : null,

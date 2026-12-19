@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 const desktopCards = [
   {
@@ -46,21 +49,48 @@ const mobileCards = [
 ];
 
 const CartHarvestJourney = () => {
+  const { config } = useSiteConfig();
+  const cartCfg = config?.pages?.cart || {};
+
+  if (cartCfg.journey_enabled === false) return null;
+
+  const journeyTitle = cartCfg.journey_title || "Traceable Harvest Journey";
+  const journeyBadge = cartCfg.journey_badge || "100% Direct From Growers";
+  const resolvedDesktopCards =
+    Array.isArray(cartCfg.journey_cards) && cartCfg.journey_cards.length > 0
+      ? cartCfg.journey_cards.map((card, idx) => ({
+          id: card.id || `journey-${idx}`,
+          icon: card.icon || desktopCards[idx]?.icon || "🌿",
+          title: card.title || desktopCards[idx]?.title || "",
+          description: card.description || desktopCards[idx]?.description || "",
+          mobileSubtitle: card.mobileSubtitle || mobileCards[idx]?.subtitle || card.description || "",
+        }))
+      : desktopCards;
+  const resolvedMobileCards =
+    Array.isArray(cartCfg.journey_cards) && cartCfg.journey_cards.length > 0
+      ? cartCfg.journey_cards.map((card, idx) => ({
+          id: card.id || `journey-m-${idx}`,
+          icon: card.icon || mobileCards[idx]?.icon || "🌿",
+          title: card.title || mobileCards[idx]?.title || "",
+          subtitle: card.mobileSubtitle || mobileCards[idx]?.subtitle || "",
+        }))
+      : mobileCards;
+
   return (
     <div className="bg-[#122911] lg:bg-white rounded-2xl lg:rounded-[20px] border border-[#122911] lg:border-[#ECE8DF] p-4 sm:p-6 shadow-2xs font-jakarta text-white lg:text-[#122911]">
       <div className="flex items-center justify-between gap-2 mb-3.5 sm:mb-4">
         <h2 className="font-playfair text-base sm:text-[19px] font-bold text-white lg:text-[#122911]">
-          <span className="lg:hidden">🌿 Traceable Harvest Journey</span>
-          <span className="hidden lg:inline">Traceable Harvest Journey</span>
+          <span className="lg:hidden">🌿 {journeyTitle}</span>
+          <span className="hidden lg:inline">{journeyTitle}</span>
         </h2>
         <span className="hidden lg:inline text-[10px] font-semibold text-[#8B5E2B]">
-          100% Direct From Growers
+          {journeyBadge}
         </span>
       </div>
 
       {/* Desktop 3-Card Grid (1st image) */}
       <div className="hidden lg:grid grid-cols-3 gap-3.5">
-        {desktopCards.map((card) => (
+        {resolvedDesktopCards.map((card) => (
           <div
             key={card.id}
             className="rounded-2xl bg-[#FAF9F5] border border-[#ECE8DF] p-4"
@@ -80,7 +110,7 @@ const CartHarvestJourney = () => {
 
       {/* Mobile Dark Green 3-Card Grid (2nd image) */}
       <div className="grid lg:hidden grid-cols-3 gap-2">
-        {mobileCards.map((card) => (
+        {resolvedMobileCards.map((card) => (
           <div
             key={card.id}
             className="rounded-xl bg-[#1D3B1D] border border-white/10 p-2.5 text-center"

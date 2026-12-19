@@ -21,12 +21,9 @@ class OtpController extends Controller
 
     public function send(Request $request, SiteSettingService $settings): JsonResponse
     {
-        $smsPublic = $settings->get('sms.public', []);
-        if (!($smsPublic['otp_enabled'] ?? true)) {
-            return response()->json([
-                'message' => 'Phone OTP verification is currently disabled.',
-            ], 422);
-        }
+        $smsPublic = $settings->getResolvedSmsPublic();
+        $smsEnabled = (bool) ($smsPublic['otp_enabled'] ?? true);
+        $whatsappEnabled = (bool) ($smsPublic['whatsapp_enabled'] ?? false);
 
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:25'],
@@ -40,7 +37,20 @@ class OtpController extends Controller
             ]);
         }
 
-        $channel = strtolower($validated['channel'] ?? 'sms');
+        $defaultChannel = $smsEnabled ? 'sms' : 'whatsapp';
+        $channel = strtolower($validated['channel'] ?? $defaultChannel);
+
+        if ($channel === 'sms' && !$smsEnabled) {
+            return response()->json([
+                'message' => 'SMS OTP is currently disabled. Please verify via WhatsApp OTP.',
+            ], 422);
+        }
+
+        if ($channel === 'whatsapp' && !$whatsappEnabled) {
+            return response()->json([
+                'message' => 'WhatsApp OTP is currently disabled. Please verify via SMS OTP.',
+            ], 422);
+        }
         $cooldown = (int) config('drymunch.otp.cooldown_seconds', 30);
         $maxHourly = (int) config('drymunch.otp.max_hourly_requests', 5);
         $ttlMinutes = (int) config('drymunch.otp.ttl_minutes', 5);

@@ -5,26 +5,51 @@ import { toast } from "react-toastify";
 import { apiFetch } from "@/lib/api";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 
+export const normalizeBdPhone = (raw) => {
+  const digits = String(raw || "").trim().replace(/\D+/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("8801") && digits.length === 13) return `+${digits}`;
+  if (digits.startsWith("01") && digits.length === 11) return `+88${digits}`;
+  if (digits.startsWith("1") && digits.length === 10) return `+880${digits}`;
+  return `+${digits}`;
+};
+
+export const isValidBdMobile = (normalized) =>
+  /^\+8801[3-9]\d{8}$/.test(normalized);
+
 const formatLocalPhone = (raw) =>
   String(raw || "")
     .trim()
-    .replace(/^(?:\+?880|0)/, "");
+    .replace(/\D+/g, "")
+    .replace(/^(?:880|0)/, "");
 
 const CheckoutCustomerSection = ({
   customer,
   onChangeCustomer,
   onOtpVerified,
+  isOtpVerified = false,
+  otpErrorHighlight = false,
 }) => {
   const { config } = useSiteConfig();
+  const checkoutCfg = config?.pages?.checkout || {};
   const smsCfg = config?.sms || {};
-  const otpEnabled = smsCfg.otp_enabled !== false;
-  const whatsappEnabled = Boolean(smsCfg.whatsapp_enabled);
+  const smsOtpEnabled = smsCfg.otp_enabled !== false;
+  const whatsappOtpEnabled = Boolean(smsCfg.whatsapp_enabled);
+  const availableChannels = [
+    smsOtpEnabled ? "SMS" : null,
+    whatsappOtpEnabled ? "WhatsApp" : null,
+  ].filter(Boolean);
+  const activeChannels =
+    availableChannels.length > 0 ? availableChannels : ["SMS"];
 
   const [channel, setChannel] = useState("SMS");
+  const effectiveChannel = activeChannels.includes(channel)
+    ? channel
+    : activeChannels[0];
+  const isVerified = Boolean(isOtpVerified);
   const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
   const [mobileOtp, setMobileOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  const [isVerified, setIsVerified] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -41,7 +66,6 @@ const CheckoutCustomerSection = ({
   const handleFieldChange = (field, value) => {
     onChangeCustomer({ ...customer, [field]: value });
     if (field === "phone") {
-      setIsVerified(false);
       setOtpSent(false);
       setResendCooldown(0);
       setOtpDigits(["", "", "", "", "", ""]);
@@ -56,7 +80,6 @@ const CheckoutCustomerSection = ({
       const next = [...otpDigits];
       next[index] = "";
       setOtpDigits(next);
-      setIsVerified(false);
       return;
     }
 
@@ -68,7 +91,6 @@ const CheckoutCustomerSection = ({
         next[index + offset] = ch;
       });
       setOtpDigits(next);
-      setIsVerified(false);
       const focusIdx = Math.min(5, index + chars.length);
       otpInputRefs.current[focusIdx]?.focus();
       return;
@@ -76,7 +98,6 @@ const CheckoutCustomerSection = ({
 
     next[index] = digitsOnly;
     setOtpDigits(next);
-    setIsVerified(false);
     if (index < 5) {
       const nextInput = otpInputRefs.current[index + 1];
       if (nextInput) {
@@ -126,17 +147,19 @@ const CheckoutCustomerSection = ({
       }
     });
     setOtpDigits(next);
-    setIsVerified(false);
     const focusIdx = Math.min(5, startIdx + chars.length - 1);
     otpInputRefs.current[focusIdx]?.focus();
   };
 
   const handleSendOtp = async (overrideChannel = null) => {
-    if (!customer.phone?.trim()) {
-      toast.error("Please enter your mobile number first.");
+    const normalizedPhone = normalizeBdPhone(customer.phone);
+    if (!isValidBdMobile(normalizedPhone)) {
+      toast.error(
+        "Please enter a valid 11-digit Bangladeshi mobile number (e.g. 01712345678)."
+      );
       return;
     }
-    const activeChannel = overrideChannel || channel;
+    const activeChannel = overrideChannel || effectiveChannel;
     setIsSendingOtp(true);
     try {
       const res = await apiFetch("/otp/send", {
@@ -147,7 +170,7 @@ const CheckoutCustomerSection = ({
         },
       });
       setOtpSent(true);
-      setIsVerified(false);
+      onOtpVerified?.(null);
       setResendCooldown(30);
       setOtpDigits(["", "", "", "", "", ""]);
       setMobileOtp("");
@@ -178,12 +201,16 @@ const CheckoutCustomerSection = ({
           code,
         },
       });
-      if (res?.verified) {
-        setIsVerified(true);
+      if (res?.verified && res?.verification_token) {
         setOtpSent(false);
         setOtpDigits(["", "", "", "", "", ""]);
         setMobileOtp("");
-        onOtpVerified?.(res.verification_token || null);
+        onOtpVerified?.({
+          token: res.verification_token,
+          phone: normalizeBdPhone(customer.phone),
+          channel: effectiveChannel.toLowerCase(),
+        });
+        toast.success(res?.message || "Mobile number verified!");
       }
     } catch (err) {
       toast.error(err?.message || "Invalid verification code.");
@@ -203,10 +230,10 @@ const CheckoutCustomerSection = ({
           </div>
           <div>
             <h2 className="font-playfair text-lg sm:text-xl font-bold text-[#122911] leading-snug">
-              <span className="hidden lg:inline">1. </span>Customer Contact
+              <span className="hidden lg:inline">1. </span>{checkoutCfg.contact_title || "Customer Contact"}
             </h2>
             <p className="hidden lg:block text-[11px] text-[#6A6F68]">
-              Rider phone verification &amp; order confirmation receipt.
+              {checkoutCfg.contact_subtitle || "Rider phone verification & order confirmation receipt."}
             </p>
           </div>
         </div>
@@ -260,7 +287,14 @@ const CheckoutCustomerSection = ({
       </div>
 
       {/* Phone Notification & OTP Box */}
-      <div className="rounded-2xl bg-[#FAF9F5] border border-[#ECE8DF] p-3.5 sm:p-4 mb-4">
+      <div
+        id="checkout-otp-section"
+        className={`rounded-2xl border p-3.5 sm:p-4 mb-4 transition-colors ${
+          otpErrorHighlight && !isVerified
+            ? "border-[#DC2626] ring-2 ring-[#FEE2E2] bg-[#FFFDFD]"
+            : "bg-[#FAF9F5] border-[#ECE8DF]"
+        }`}
+      >
         <div className="flex items-start lg:items-center justify-between gap-2 mb-3">
           <div className="flex items-start lg:items-center gap-2">
             <span className="text-[#1D4722] lg:text-[#8B5E2B] text-xs mt-0.5 lg:mt-0">
@@ -268,27 +302,21 @@ const CheckoutCustomerSection = ({
             </span>
             <div>
               <p className="text-[11px] font-bold text-[#122911]">
-                {otpEnabled ? "Phone Verification (Rider Call & OTP)" : "Rider Contact Number"}
+                {checkoutCfg.otp_box_title || "Phone Verification (Rider Call & OTP)"}
               </p>
               <p className="hidden lg:block text-[9.5px] text-[#6A6F68]">
-                Our dispatch rider contacts this number right before arrival.
+                {checkoutCfg.otp_box_subtitle || "Our dispatch rider contacts this number right before arrival."}
               </p>
             </div>
           </div>
 
-          {otpEnabled ? (
-            isVerified ? (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#EEF5EE] border border-[#86C78A] text-[#1D4722] text-[10px] font-extrabold shrink-0">
-                ✓ Verified
-              </span>
-            ) : (
-              <span className="px-2 py-0.5 rounded-md bg-[#FDF2D6] text-[#8A5A14] text-[9px] font-bold shrink-0">
-                Required for Delivery
-              </span>
-            )
+          {isVerified ? (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#EEF5EE] border border-[#86C78A] text-[#1D4722] text-[10px] font-extrabold shrink-0">
+              ✓ Verified
+            </span>
           ) : (
-            <span className="px-2 py-0.5 rounded-md bg-[#EEF5EE] text-[#1D4722] text-[9px] font-bold shrink-0">
-              Direct Rider Call
+            <span className="px-2 py-0.5 rounded-md bg-[#FDF2D6] text-[#8A5A14] text-[9px] font-bold shrink-0">
+              Required to Place Order
             </span>
           )}
         </div>
@@ -317,44 +345,38 @@ const CheckoutCustomerSection = ({
               />
             </div>
 
-            {otpEnabled && (
-              isVerified ? (
-                <span className="h-10 px-3.5 sm:px-4 rounded-xl bg-[#EEF5EE] border border-[#86C78A] text-[#1D4722] text-[11px] font-extrabold shrink-0 inline-flex items-center gap-1.5">
-                  ✓ Verified
+            {isVerified ? (
+              <span className="h-10 px-3.5 sm:px-4 rounded-xl bg-[#EEF5EE] border border-[#86C78A] text-[#1D4722] text-[11px] font-extrabold shrink-0 inline-flex items-center gap-1.5">
+                ✓ Verified
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleSendOtp()}
+                disabled={isSendingOtp || resendCooldown > 0}
+                className="h-10 px-3.5 sm:px-4 rounded-xl bg-[#0D3314] hover:bg-[#14471D] disabled:opacity-60 text-white text-[10.5px] sm:text-[11px] font-bold shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+              >
+                <span className="lg:hidden">✉</span>
+                <span className="lg:hidden">
+                  {isSendingOtp
+                    ? "Sending..."
+                    : resendCooldown > 0
+                    ? `Wait ${resendCooldown}s`
+                    : "Send Code"}
                 </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleSendOtp()}
-                  disabled={isSendingOtp || resendCooldown > 0}
-                  className="h-10 px-3.5 sm:px-4 rounded-xl bg-[#0D3314] hover:bg-[#14471D] disabled:opacity-60 text-white text-[10.5px] sm:text-[11px] font-bold shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                >
-                  <span className="lg:hidden">✉</span>
-                  <span className="lg:hidden">
-                    {isSendingOtp
-                      ? "Sending..."
-                      : resendCooldown > 0
-                      ? `Wait ${resendCooldown}s`
-                      : "Send Code"}
-                  </span>
-                  <span className="hidden lg:inline">
-                    {isSendingOtp
-                      ? "Sending..."
-                      : resendCooldown > 0
-                      ? `Resend (${resendCooldown}s)`
-                      : "Send OTP"}
-                  </span>
-                </button>
-              )
+                <span className="hidden lg:inline">
+                  {isSendingOtp
+                    ? "Sending..."
+                    : resendCooldown > 0
+                    ? `Resend (${resendCooldown}s)`
+                    : "Send OTP"}
+                </span>
+              </button>
             )}
           </div>
         </div>
 
-        {!otpEnabled ? (
-          <p className="text-[10px] text-[#5C635A]">
-            Our dispatch rider will call +880 {formatLocalPhone(customer.phone) || "1712345678"} upon arrival.
-          </p>
-        ) : isVerified ? (
+        {isVerified ? (
           <div className="rounded-xl bg-[#EEF5EE] border border-[#BFE0C1] px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[#16401B]">
               <span className="w-5 h-5 rounded-full bg-[#1D4722] text-white inline-flex items-center justify-center text-[10px] shrink-0">
@@ -374,13 +396,13 @@ const CheckoutCustomerSection = ({
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="text-[10px] text-[#6A6F68]">Receive code via:</span>
-                {(whatsappEnabled ? ["SMS", "WhatsApp"] : ["SMS"]).map((mode) => (
+                {activeChannels.map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setChannel(mode)}
                     className={`px-2.5 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
-                      channel === mode
+                      effectiveChannel === mode
                         ? "bg-[#EEF5EE] lg:bg-[#122911] text-[#1D4722] lg:text-white border-[#86C78A] lg:border-[#122911]"
                         : "bg-white text-[#4E544C] border-[#E2DDD2] hover:border-[#C8C2B4]"
                     }`}
@@ -392,7 +414,7 @@ const CheckoutCustomerSection = ({
 
               {otpSent ? (
                 <span className="text-[9.5px] font-semibold text-[#1D4722]">
-                  OTP sent via {channel}
+                  OTP sent via {effectiveChannel}
                 </span>
               ) : null}
             </div>
@@ -406,7 +428,6 @@ const CheckoutCustomerSection = ({
                 value={mobileOtp}
                 onChange={(e) => {
                   setMobileOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  setIsVerified(false);
                 }}
                 placeholder="••••••"
                 aria-label="6-digit OTP code"
@@ -432,7 +453,7 @@ const CheckoutCustomerSection = ({
                 </label>
                 {otpSent ? (
                   <span className="text-[9.5px] text-[#7A7E78]">
-                    {channel} code sent to +880 {formatLocalPhone(customer.phone) || "1712345678"}
+                    {effectiveChannel} code sent to +880 {formatLocalPhone(customer.phone) || "1712345678"}
                   </span>
                 ) : (
                   <span className="text-[9.5px] text-[#7A7E78]">
@@ -483,16 +504,16 @@ const CheckoutCustomerSection = ({
                 className="font-bold text-[#8A5A14] lg:text-[#122911] underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {resendCooldown > 0
-                  ? `Resend ${channel} (${resendCooldown}s)`
-                  : `Resend ${channel}`}
+                  ? `Resend ${effectiveChannel} (${resendCooldown}s)`
+                  : `Resend ${effectiveChannel}`}
               </button>
-              {whatsappEnabled && (
+              {activeChannels.length > 1 && (
                 <>
                   {" "}•{" "}
                   <button
                     type="button"
                     onClick={() => {
-                      const nextChannel = channel === "WhatsApp" ? "SMS" : "WhatsApp";
+                      const nextChannel = effectiveChannel === "WhatsApp" ? "SMS" : "WhatsApp";
                       setChannel(nextChannel);
                       if (resendCooldown === 0 && !isSendingOtp) {
                         handleSendOtp(nextChannel);
@@ -501,7 +522,7 @@ const CheckoutCustomerSection = ({
                     disabled={isSendingOtp || resendCooldown > 0}
                     className="font-bold text-[#1D4722] lg:text-[#5C635A] underline underline-offset-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Send via {channel === "WhatsApp" ? "SMS" : "WhatsApp"}
+                    Send via {effectiveChannel === "WhatsApp" ? "SMS" : "WhatsApp"}
                   </button>
                 </>
               )}
@@ -517,10 +538,10 @@ const CheckoutCustomerSection = ({
           className="block text-[10.5px] font-bold text-[#1A1D19] mb-1.5"
         >
           <span className="lg:hidden">
-            Email Address (For BSTI Tax Invoice)
+            {checkoutCfg.email_label || "Email Address (For BSTI Tax Invoice)"}
           </span>
           <span className="hidden lg:inline">
-            Email Address (For Tax Invoice){" "}
+            {checkoutCfg.email_label || "Email Address (For Tax Invoice)"}{" "}
             <span className="text-[#B91C1C]">*</span>
           </span>
         </label>
@@ -534,7 +555,7 @@ const CheckoutCustomerSection = ({
           required
         />
         <p className="hidden lg:block text-[9.5px] text-[#7A7E78] mt-1.5">
-          Digital BSTI quality certificate &amp; official invoice sent here.
+          {checkoutCfg.email_help || "Digital BSTI quality certificate & official invoice sent here."}
         </p>
       </div>
     </div>

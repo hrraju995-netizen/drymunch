@@ -120,8 +120,8 @@
             </div>
 
             <div class="card">
-                <h2>Navbar Search &amp; Badges</h2>
-                <div class="form-row" style="margin-bottom:0;">
+                <h2>Navbar Search, Labels &amp; Mobile Bottom Bar</h2>
+                <div class="form-row">
                     <div>
                         <label class="field">Search Bar Placeholder</label>
                         <input type="text" name="navbar[search_placeholder]" value="{{ $navbar['search_placeholder'] ?? '' }}">
@@ -134,6 +134,24 @@
                         <label class="field">Help &amp; Orders Label</label>
                         <input type="text" name="navbar[help_orders_label]" value="{{ $navbar['help_orders_label'] ?? 'Help & Orders' }}">
                     </div>
+                    <div>
+                        <label class="field">Help Hours Text</label>
+                        <input type="text" name="navbar[help_orders_hours]" value="{{ $navbar['help_orders_hours'] ?? '9 AM - 10 PM' }}">
+                    </div>
+                    <div>
+                        <label class="field">Cart Label</label>
+                        <input type="text" name="navbar[cart_label]" value="{{ $navbar['cart_label'] ?? 'Cart' }}">
+                    </div>
+                </div>
+                <div style="padding-top:12px;border-top:1px solid #EFECE3;">
+                    <label class="field">Mobile Bottom Navigation Labels &amp; Links (5 Tabs)</label>
+                    @foreach (($navbar['bottom_nav'] ?? []) as $bItem)
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                            <input type="hidden" name="bottom_nav_id[]" value="{{ $bItem['id'] ?? '' }}">
+                            <input type="text" name="bottom_nav_label[]" value="{{ $bItem['label'] ?? '' }}" placeholder="Tab Label">
+                            <input type="text" name="bottom_nav_href[]" value="{{ $bItem['href'] ?? '/' }}" placeholder="/path">
+                        </div>
+                    @endforeach
                 </div>
             </div>
         </div>
@@ -303,6 +321,43 @@
                         <input type="text" name="footer[dispatch_outside_text]" value="{{ $footer['dispatch_outside_text'] ?? '' }}">
                     </div>
                 </div>
+                <div class="form-row">
+                    <div>
+                        <label class="field">Column 2 Heading</label>
+                        <input type="text" name="footer[col2_heading]" value="{{ $footer['col2_heading'] ?? '8 Signature Fruits' }}">
+                    </div>
+                    <div>
+                        <label class="field">Dispatch Heading</label>
+                        <input type="text" name="footer[dispatch_heading]" value="{{ $footer['dispatch_heading'] ?? 'Dispatch & Delivery' }}">
+                    </div>
+                    <div>
+                        <label class="field">Office Heading</label>
+                        <input type="text" name="footer[office_heading]" value="{{ $footer['office_heading'] ?? 'Corporate Office' }}">
+                    </div>
+                    <div>
+                        <label class="field">Payment Bar Heading</label>
+                        <input type="text" name="footer[payment_heading]" value="{{ $footer['payment_heading'] ?? 'Accepted Payment Methods in Bangladesh:' }}">
+                    </div>
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label class="field">Dispatch Note (below delivery cards)</label>
+                    <input type="text" name="footer[dispatch_note]" value="{{ $footer['dispatch_note'] ?? '' }}">
+                </div>
+                <div style="margin-bottom:14px;padding-top:12px;border-top:1px solid #EFECE3;">
+                    <div class="card-header" style="border:none;padding-bottom:6px;margin-bottom:6px;">
+                        <h2 style="font-size:14px;">Footer Column 2 Quick Links</h2>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="addQuickLinkRow('','')">+ Add Quick Link</button>
+                    </div>
+                    <div id="footerQuickLinksList" style="display:flex;flex-direction:column;gap:8px;">
+                        @foreach (($footer['quick_links'] ?? []) as $qLink)
+                            <div class="quick-link-row" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;">
+                                <input type="text" name="quick_label[]" value="{{ $qLink['label'] ?? '' }}" placeholder="Product / Link Label">
+                                <input type="text" name="quick_href[]" value="{{ $qLink['href'] ?? '' }}" placeholder="/category/product/...">
+                                <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.quick-link-row').remove()">✕</button>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
                 <div class="form-row" style="margin-bottom:0;">
                     <div>
                         <label class="field">Trust Badges (comma separated)</label>
@@ -385,6 +440,19 @@ function addFooterLinkRow(label, href) {
         <input type="text" name="legal_label[]" value="${escapeMenuAttr(label)}" placeholder="Link Label">
         <input type="text" name="legal_href[]" value="${escapeMenuAttr(href)}" placeholder="/route">
         <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.footer-link-row').remove()">✕</button>
+    `;
+    list.appendChild(row);
+}
+
+function addQuickLinkRow(label, href) {
+    const list = document.getElementById('footerQuickLinksList');
+    const row = document.createElement('div');
+    row.className = 'quick-link-row';
+    row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;';
+    row.innerHTML = `
+        <input type="text" name="quick_label[]" value="${escapeMenuAttr(label)}" placeholder="Product / Link Label">
+        <input type="text" name="quick_href[]" value="${escapeMenuAttr(href)}" placeholder="/category/product/...">
+        <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.quick-link-row').remove()">✕</button>
     `;
     list.appendChild(row);
 }

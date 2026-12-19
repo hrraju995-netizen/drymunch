@@ -107,6 +107,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::get('/appearance/sections', [AdminAppearanceController::class, 'sections'])->name('appearance.sections');
             Route::post('/appearance/sections', [AdminAppearanceController::class, 'saveSections'])->name('appearance.sections.save');
+
+            Route::get('/appearance/storefront', [AdminAppearanceController::class, 'storefront'])->name('appearance.storefront');
+            Route::post('/appearance/storefront', [AdminAppearanceController::class, 'saveStorefront'])->name('appearance.storefront.save');
         });
 
         Route::middleware('admin.perm:pages.manage')->group(function () {
@@ -118,6 +121,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/pages/{id}/edit', [AdminStoreManagementController::class, 'pageEdit'])->whereNumber('id')->name('pages.edit');
             Route::patch('/pages/{id}', [AdminStoreManagementController::class, 'pageUpdate'])->whereNumber('id')->name('pages.update');
             Route::delete('/pages/{id}', [AdminStoreManagementController::class, 'pageDestroy'])->whereNumber('id')->name('pages.destroy');
+
+            Route::get('/faqs', [AdminStoreManagementController::class, 'faqs'])->name('faqs');
+            Route::post('/faqs', [AdminStoreManagementController::class, 'faqStore'])->name('faqs.store');
+            Route::post('/faqs/bulk', [AdminStoreManagementController::class, 'faqsBulk'])->name('faqs.bulk');
+            Route::patch('/faqs/{id}', [AdminStoreManagementController::class, 'faqUpdate'])->whereNumber('id')->name('faqs.update');
+            Route::delete('/faqs/{id}', [AdminStoreManagementController::class, 'faqDestroy'])->whereNumber('id')->name('faqs.destroy');
         });
 
         Route::middleware('admin.perm:marketing.manage')->group(function () {

@@ -71,6 +71,7 @@ class AdminWebPanelTest extends TestCase
             'address' => ['street' => 'Banani Rd 7', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Banani', 'post_code' => '1213'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01712345678'),
             'items' => [['product_slug' => 'rajshahi-amrapali-mango', 'weight' => '250g', 'quantity' => 1]],
         ])->assertStatus(201);
 

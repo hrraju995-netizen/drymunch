@@ -3,8 +3,11 @@
 import React, { useState } from "react";
 import { toast } from "react-toastify";
 import { apiFetch } from "@/lib/api";
+import { useSiteConfig } from "@/context/SiteConfigContext";
 
 const ProductReviewsSection = ({ product = {} }) => {
+  const { config } = useSiteConfig();
+  const pdCfg = config?.pages?.product_detail || {};
   const initialList = Array.isArray(product?.initialReviews)
     ? product.initialReviews
     : [];
@@ -79,14 +82,14 @@ const ProductReviewsSection = ({ product = {} }) => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
         <div>
           <p className="text-[9.5px] font-bold uppercase tracking-[0.13em] text-[#8B5E2B] mb-2">
-            {product?.reviewsEyebrow || "CUSTOMER EXPERIENCES"}
+            {pdCfg.reviews_eyebrow || product?.reviewsEyebrow || "CUSTOMER EXPERIENCES"}
           </p>
 
           <h2
             id="customer-reviews-heading"
             className="font-playfair text-3xl sm:text-4xl font-bold text-[#122911] leading-tight"
           >
-            {product?.reviewsHeading || "What Our Customers Say"}
+            {pdCfg.reviews_heading || product?.reviewsHeading || "What Our Customers Say"}
           </h2>
         </div>
 
@@ -97,7 +100,7 @@ const ProductReviewsSection = ({ product = {} }) => {
           aria-controls="product-review-form"
           className="self-start sm:self-auto px-4 py-2.5 rounded-lg bg-white hover:bg-[#122911] hover:text-white border border-[#E2DDD2] hover:border-[#122911] text-[11px] font-bold text-[#122911] transition-all duration-300 cursor-pointer"
         >
-          {showForm ? "Close Form" : "Write a Review"}
+          {showForm ? "Close Form" : (pdCfg.write_review_label || "Write a Review")}
         </button>
       </div>
 

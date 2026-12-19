@@ -47,16 +47,26 @@ const Banner = () => {
   const sc = config?.theme?.section_colors || {};
   const dhakaFee = Number(config?.shipping?.dhaka_fee ?? 80);
 
-  const dynamicTrustBadges = trustBadges.map((b, idx) =>
-    idx === 3 ? { ...b, title: `৳${dhakaFee} Dhaka` } : b
-  );
+  const adminTrustBadges = Array.isArray(sec.trust_badges) ? sec.trust_badges : [];
+  const dynamicTrustBadges = trustBadges.map((b, idx) => {
+    const ov = adminTrustBadges[idx];
+    return {
+      ...b,
+      title: ov?.title || (idx === 3 ? `৳${dhakaFee} Dhaka` : b.title),
+      subtitle: ov?.subtitle || b.subtitle,
+    };
+  });
 
   if (loaded && sec.enabled === false) return null;
 
-  const isCustomHeading = loaded && sec.heading && sec.heading !== defSec.heading;
-  const isCustomDesc = loaded && sec.description && sec.description !== defSec.description;
-  const isCustomCta1 = loaded && sec.primary_cta_label && sec.primary_cta_label !== defSec.primary_cta_label;
-  const isCustomCta2 = loaded && sec.secondary_cta_label && sec.secondary_cta_label !== defSec.secondary_cta_label;
+  const isCustomHeading = Boolean(sec.heading && sec.heading !== defSec.heading);
+  const isCustomDesc = Boolean(sec.description && sec.description !== defSec.description);
+  const heroSrc = sec.hero_image_url || bannerImage;
+  const imagePill = sec.image_pill || "0% Added Sugar • Raw Pulp";
+  const stat1Value = sec.stat1_value || "+340%";
+  const stat1Label = sec.stat1_label || "Bioactive Vitamin C vs Air Drying";
+  const stat2Title = sec.stat2_title || "Zero Chemical Sulfites";
+  const stat2Subtitle = sec.stat2_subtitle || "100% toddler & senior safe daily crunch";
   const bannerBg = sc.banner_bg && sc.banner_bg.toUpperCase() !== "#FAF9F5" ? sc.banner_bg : undefined;
   const bannerText = sc.banner_text && sc.banner_text.toUpperCase() !== "#122911" ? sc.banner_text : undefined;
 
@@ -132,7 +142,7 @@ const Banner = () => {
               >
 
                 <span>
-                  {isCustomCta1 ? sec.primary_cta_label : "Explore Freeze-Dried Fruits (250g / 500g)"}
+                  {sec.primary_cta_label || "Explore Freeze-Dried Fruits (250g / 500g)"}
                 </span>
 
                 <svg
@@ -164,7 +174,7 @@ const Banner = () => {
                   className="w-[18px] h-[18px] object-contain shrink-0"
                 />
 
-                <span>{isCustomCta2 ? sec.secondary_cta_label : "How Freeze Drying Works"}</span>
+                <span>{sec.secondary_cta_label || "How Freeze Drying Works"}</span>
 
               </Link>
 
@@ -216,10 +226,11 @@ const Banner = () => {
             <div className="relative w-full h-[370px] sm:h-[470px] md:h-[530px] lg:h-[570px] xl:h-[620px] 2xl:h-[660px] rounded-[18px] sm:rounded-[22px] lg:rounded-[26px] overflow-hidden shadow-lg">
 
               <Image
-                src={bannerImage}
+                src={heroSrc}
                 alt="Freeze dried mango and strawberry fruits"
                 fill
                 priority
+                unoptimized={typeof heroSrc === "string"}
                 sizes="(max-width: 1023px) 100vw, 42vw"
                 className="object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
               />
@@ -241,7 +252,7 @@ const Banner = () => {
                   />
 
                   <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide">
-                    0% Added Sugar • Raw Pulp
+                    {imagePill}
                   </span>
 
                 </div>
@@ -299,17 +310,17 @@ const Banner = () => {
                   <Image src={banner7} alt="Bioactive Vitamin C" width={20} height={20} className="w-5 h-5 object-contain" />
                 </div>
                 <div className="min-w-0 leading-tight">
-                  <span className="font-playfair text-base font-bold text-[#102D14] block">+340%</span>
-                  <span className="text-[9px] font-medium text-[#62695F] block">Bioactive Vitamin C</span>
+                  <span className="font-playfair text-base font-bold text-[#102D14] block">{stat1Value}</span>
+                  <span className="text-[9px] font-medium text-[#62695F] block">{stat1Label}</span>
                 </div>
               </div>
               <div className="bg-white border border-[#ECE9E1] rounded-2xl px-3 py-2.5 shadow-sm flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-full bg-[#FFF0D8] flex items-center justify-center shrink-0">
-                  <Image src={banner8} alt="Zero Chemical Sulfites" width={18} height={18} className="w-4 h-4 object-contain" />
+                  <Image src={banner8} alt={stat2Title} width={18} height={18} className="w-4 h-4 object-contain" />
                 </div>
                 <div className="min-w-0 leading-tight">
-                  <span className="text-[10px] font-bold text-[#1A1D19] block">Zero Sulfites</span>
-                  <span className="text-[9px] text-[#777D74] block">100% pure daily crunch</span>
+                  <span className="text-[10px] font-bold text-[#1A1D19] block">{stat2Title}</span>
+                  <span className="text-[9px] text-[#777D74] block">{stat2Subtitle}</span>
                 </div>
               </div>
             </div>
@@ -332,11 +343,11 @@ const Banner = () => {
               <div className="flex flex-col leading-tight min-w-0">
 
                 <span className="font-playfair text-[19px] sm:text-[22px] font-bold text-[#102D14]">
-                  +340%
+                  {stat1Value}
                 </span>
 
                 <span className="text-[9px] sm:text-[10px] font-medium text-[#62695F] whitespace-nowrap">
-                  Bioactive Vitamin C vs Air Drying
+                  {stat1Label}
                 </span>
 
               </div>
@@ -351,7 +362,7 @@ const Banner = () => {
 
                 <Image
                   src={banner8}
-                  alt="Zero Chemical Sulfites"
+                  alt={stat2Title}
                   width={20}
                   height={20}
                   className="w-5 h-5 object-contain"
@@ -364,13 +375,13 @@ const Banner = () => {
                 <div className="flex items-center gap-1.5">
 
                   <span className="text-[10px] sm:text-[11px] font-bold text-[#1A1D19] whitespace-nowrap">
-                    Zero Chemical Sulfites
+                    {stat2Title}
                   </span>
 
                 </div>
 
                 <span className="text-[9px] sm:text-[10px] text-[#777D74] mt-1 leading-snug">
-                  100% toddler & senior safe daily crunch
+                  {stat2Subtitle}
                 </span>
 
               </div>

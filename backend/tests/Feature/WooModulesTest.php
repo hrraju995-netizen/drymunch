@@ -245,4 +245,148 @@ class WooModulesTest extends TestCase
         $csvRes->assertOk();
         $this->assertStringContainsString('text/csv', (string) $csvRes->headers->get('Content-Type'));
     }
+
+    public function test_storefront_cms_shop_grid_sidebar_and_pages_config(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/admin/appearance/storefront')
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->post('/admin/appearance/storefront', [
+                '_tab' => 'shop',
+                'shop' => [
+                    'desktop_columns' => 4,
+                    'mobile_columns' => 2,
+                    'products_per_page' => 4,
+                    'pagination_mode' => 'pagination',
+                    'eyebrow' => 'FRESH SEASONAL HARVEST',
+                    'sidebar' => [
+                        'enabled' => '1',
+                        'title' => 'Filter Fruits',
+                        'reset_label' => 'Clear Filters',
+                        'package_enabled' => '1',
+                        'package_title' => 'Pack Weight',
+                        'focus_enabled' => '1',
+                        'focus_title' => 'Wellness Benefit',
+                        'price_enabled' => '1',
+                        'price_title' => 'Budget Range',
+                        'price_min' => 250,
+                        'price_step' => 50,
+                        'regions_enabled' => '1',
+                        'regions_title' => 'Origin District',
+                        'lab_enabled' => '1',
+                        'lab_title' => 'Certified Lab Pure',
+                        'lab_description' => 'Verified zero moisture.',
+                    ],
+                ],
+                'sb_focus_id' => ['energy', 'gut'],
+                'sb_focus_label' => ['Clean Energy', 'Gut Health'],
+                'sb_focus_sub' => ['Pre-workout fuel', 'Live enzymes'],
+                'cart' => [
+                    'title' => 'My Fruit Basket',
+                    'checkout_cta_label' => 'Go To Checkout',
+                ],
+                'checkout' => [
+                    'heading' => 'Complete Your Order',
+                    'place_order_label' => 'Confirm Harvest Order',
+                ],
+                'other' => [
+                    'track_heading' => 'Where Is My Parcel?',
+                    'login_heading' => 'Member Sign In',
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->getJson('/api/v1/site-config')
+            ->assertOk()
+            ->assertJsonPath('data.pages.shop.desktop_columns', 4)
+            ->assertJsonPath('data.pages.shop.products_per_page', 4)
+            ->assertJsonPath('data.pages.shop.pagination_mode', 'pagination')
+            ->assertJsonPath('data.pages.shop.eyebrow', 'FRESH SEASONAL HARVEST')
+            ->assertJsonPath('data.pages.shop.sidebar.title', 'Filter Fruits')
+            ->assertJsonPath('data.pages.shop.sidebar.health_focus.0.id', 'energy')
+            ->assertJsonPath('data.pages.shop.sidebar.health_focus.0.label', 'Clean Energy')
+            ->assertJsonPath('data.pages.cart.title', 'My Fruit Basket')
+            ->assertJsonPath('data.pages.cart.checkout_cta_label', 'Go To Checkout')
+            ->assertJsonPath('data.pages.checkout.heading', 'Complete Your Order')
+            ->assertJsonPath('data.pages.checkout.place_order_label', 'Confirm Harvest Order')
+            ->assertJsonPath('data.pages.other.track_heading', 'Where Is My Parcel?')
+            ->assertJsonPath('data.pages.other.login_heading', 'Member Sign In');
+    }
+
+    public function test_faqs_manager_crud_reflects_in_public_api(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/admin/faqs')
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->post('/admin/faqs', [
+                'question' => 'Do you deliver to Sylhet?',
+                'answer' => 'Yes, within 48 hours via insured courier.',
+                'sort_order' => 1,
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+
+        $faq = \App\Models\Faq::where('question', 'Do you deliver to Sylhet?')->firstOrFail();
+
+        $this->getJson('/api/v1/faqs')
+            ->assertOk()
+            ->assertJsonFragment(['question' => 'Do you deliver to Sylhet?']);
+
+        $this->actingAs($admin)
+            ->patch("/admin/faqs/{$faq->id}", [
+                'question' => 'Do you deliver to Sylhet & Chattogram?',
+                'answer' => 'Yes, nationwide across all 64 districts.',
+                'sort_order' => 1,
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->getJson('/api/v1/faqs')
+            ->assertOk()
+            ->assertJsonFragment(['question' => 'Do you deliver to Sylhet & Chattogram?']);
+
+        $this->actingAs($admin)
+            ->delete("/admin/faqs/{$faq->id}")
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('faqs', ['id' => $faq->id]);
+    }
+
+    public function test_homepage_sections_signature_fruits_columns_and_limit(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/admin/appearance/sections')
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->post('/admin/appearance/sections', [
+                'sections' => [
+                    'signature_fruits' => [
+                        'enabled' => '1',
+                        'desktop_columns' => 3,
+                        'mobile_columns' => 1,
+                        'max_items' => 4,
+                        'quick_add_label' => 'Add Now',
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->getJson('/api/v1/site-config')
+            ->assertOk()
+            ->assertJsonPath('data.sections.home.signature_fruits.desktop_columns', 3)
+            ->assertJsonPath('data.sections.home.signature_fruits.mobile_columns', 1)
+            ->assertJsonPath('data.sections.home.signature_fruits.max_items', 4)
+            ->assertJsonPath('data.sections.home.signature_fruits.quick_add_label', 'Add Now');
+    }
 }

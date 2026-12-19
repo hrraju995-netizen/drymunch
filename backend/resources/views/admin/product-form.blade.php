@@ -14,14 +14,18 @@
             'id' => $v->id,
             'weight_label' => $v->weight_label,
             'title' => $v->title,
+            'subtitle' => $v->subtitle,
             'price_bdt' => $v->price_bdt,
             'compare_at_price_bdt' => $v->compare_at_price_bdt,
             'stock_qty' => $v->stock_qty,
         ])->values()->toArray()
         : [
-            ['id' => '', 'weight_label' => '250g', 'title' => '250g Pouch', 'price_bdt' => 480, 'compare_at_price_bdt' => '', 'stock_qty' => 100],
-            ['id' => '', 'weight_label' => '500g', 'title' => '500g Family Pack', 'price_bdt' => 920, 'compare_at_price_bdt' => '', 'stock_qty' => 60],
+            ['id' => '', 'weight_label' => '250g', 'title' => '250g Pouch', 'subtitle' => 'Personal Snacking', 'price_bdt' => 480, 'compare_at_price_bdt' => '', 'stock_qty' => 100],
+            ['id' => '', 'weight_label' => '500g', 'title' => '500g Family Pack', 'subtitle' => 'Save ৳40', 'price_bdt' => 920, 'compare_at_price_bdt' => '', 'stock_qty' => 60],
         ];
+    $sbRegions = $sidebarCfg['regions'] ?? [];
+    $sbFocus = $sidebarCfg['health_focus'] ?? [];
+    $selectedFocus = old('focus_ids', $product?->focus_ids ?? ['immunity']);
 @endphp
 
 @section('title', "{$pageTitle} — Dry Munch Admin")
@@ -203,15 +207,49 @@
                     <div style="margin-bottom:10px;">
                         <label class="field">Region</label>
                         <select name="region_id">
-                            @foreach (['rajshahi', 'srimangal', 'modhupur', 'panchagarh', 'dinajpur', 'rangamati', 'barishal', 'bogura'] as $reg)
-                                <option value="{{ $reg }}" @selected(old('region_id', $product?->region_id ?: 'rajshahi') === $reg)>{{ ucfirst($reg) }}</option>
+                            @php
+                                $regionOpts = !empty($sbRegions)
+                                    ? collect($sbRegions)->pluck('label', 'id')->toArray()
+                                    : ['rajshahi' => 'Rajshahi', 'srimangal' => 'Srimangal', 'modhupur' => 'Modhupur', 'panchagarh' => 'Panchagarh', 'dinajpur' => 'Dinajpur', 'rangamati' => 'Rangamati', 'barishal' => 'Barishal', 'bogura' => 'Bogura'];
+                            @endphp
+                            @foreach ($regionOpts as $regKey => $regLbl)
+                                <option value="{{ $regKey }}" @selected(old('region_id', $product?->region_id ?: 'rajshahi') === $regKey)>{{ $regLbl }}</option>
                             @endforeach
                         </select>
+                    </div>
+                    <div style="margin-bottom:10px;">
+                        <label class="field">Top Card Pill (e.g. VITAMIN A &amp; CAROTENOIDS)</label>
+                        <input type="text" name="top_pill" value="{{ old('top_pill', $product?->top_pill) }}" placeholder="Auto from Origin Tag">
+                    </div>
+                    <div style="margin-bottom:10px;">
+                        <label class="field">Top Badge (e.g. Best Seller / Limited Batch)</label>
+                        <input type="text" name="top_badge" value="{{ old('top_badge', $product?->top_badge) }}" placeholder="Optional">
                     </div>
                     <div style="margin-bottom:10px;">
                         <label class="field">Origin Tag</label>
                         <input type="text" name="origin_tag" value="{{ old('origin_tag', $product?->origin_tag) }}" placeholder="Auto: PURE BENGAL HARVEST">
                     </div>
+                    <div style="margin-bottom:10px;">
+                        <label class="field">Sub-Origin Line</label>
+                        <input type="text" name="sub_origin" value="{{ old('sub_origin', $product?->sub_origin) }}" placeholder="e.g. Rajshahi Heritage">
+                    </div>
+                    <div style="margin-bottom:10px;">
+                        <label class="field">Card Nutrient Pills (comma separated)</label>
+                        <input type="text" name="metrics_csv" value="{{ old('metrics_csv', implode(', ', $product?->metrics ?? [])) }}" placeholder="Vitamin C 98mg, 0% Added Sugar">
+                    </div>
+                    @if (!empty($sbFocus))
+                        <div style="margin-bottom:10px;">
+                            <label class="field">Health Focus Filter Tags</label>
+                            <div style="display:flex;flex-direction:column;gap:6px;">
+                                @foreach ($sbFocus as $fItem)
+                                    <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+                                        <input type="checkbox" name="focus_ids[]" value="{{ $fItem['id'] }}" @checked(in_array($fItem['id'], (array) $selectedFocus, true)) style="width:auto;">
+                                        <span>{{ $fItem['label'] }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                     <div style="margin-bottom:10px;">
                         <label class="field">Quick Filter Type</label>
                         <select name="category_type">
@@ -269,7 +307,7 @@ function renderVariantRow(v) {
     const idx = variantIdx++;
     const div = document.createElement('div');
     div.className = 'variant-row';
-    div.style.cssText = 'display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr 0.9fr auto;gap:8px;align-items:end;padding:12px;border:1px solid #E5E0D5;border-radius:12px;background:#FAF9F5;';
+    div.style.cssText = 'display:grid;grid-template-columns:0.8fr 1fr 1fr 0.85fr 0.85fr 0.7fr auto;gap:8px;align-items:end;padding:12px;border:1px solid #E5E0D5;border-radius:12px;background:#FAF9F5;';
     div.innerHTML = `
         <input type="hidden" name="variants[${idx}][id]" value="${v.id || ''}">
         <div>
@@ -277,15 +315,19 @@ function renderVariantRow(v) {
             <input type="text" name="variants[${idx}][weight_label]" value="${escapeAttr(v.weight_label)}" placeholder="250g" required>
         </div>
         <div>
-            <label class="field" style="font-size:11px;">Label (optional)</label>
+            <label class="field" style="font-size:11px;">Label</label>
             <input type="text" name="variants[${idx}][title]" value="${escapeAttr(v.title)}" placeholder="250g Pouch">
+        </div>
+        <div>
+            <label class="field" style="font-size:11px;">Subtitle</label>
+            <input type="text" name="variants[${idx}][subtitle]" value="${escapeAttr(v.subtitle)}" placeholder="Save ৳40">
         </div>
         <div>
             <label class="field" style="font-size:11px;">Sale Price (৳) *</label>
             <input type="number" name="variants[${idx}][price_bdt]" value="${v.price_bdt || ''}" min="1" required>
         </div>
         <div>
-            <label class="field" style="font-size:11px;">Regular Price (৳)</label>
+            <label class="field" style="font-size:11px;">Regular (৳)</label>
             <input type="number" name="variants[${idx}][compare_at_price_bdt]" value="${v.compare_at_price_bdt || ''}" min="1" placeholder="Optional">
         </div>
         <div>

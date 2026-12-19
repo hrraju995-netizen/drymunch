@@ -14,6 +14,8 @@ const CategoryProductCard = ({
   product,
   globalWeight = "250g",
   onAddToCart,
+  compact = false,
+  labels = {},
 }) => {
   const { addItem } = useCart();
   const { wishlistSlugs, toggleWishlist } = useAuth();
@@ -101,7 +103,11 @@ const CategoryProductCard = ({
   };
 
   return (
-    <article className="group flex flex-col justify-between bg-white rounded-2xl sm:rounded-[18px] border border-[#E8E4DA] p-2.5 sm:p-3.5 shadow-2xs hover:shadow-md hover:border-[#D6CFC0] transition-all duration-300 font-jakarta min-w-0">
+    <article
+      className={`group flex flex-col justify-between bg-white rounded-2xl sm:rounded-[18px] border border-[#E8E4DA] shadow-2xs hover:shadow-md hover:border-[#D6CFC0] transition-all duration-300 font-jakarta min-w-0 ${
+        compact ? "p-2.5 sm:p-3" : "p-2.5 sm:p-3.5"
+      }`}
+    >
       <div>
         {/* Desktop Top Tag + Optional Badge (sm+) */}
         <div className="hidden sm:flex items-center justify-between gap-2 mb-2.5">
@@ -123,7 +129,11 @@ const CategoryProductCard = ({
         </div>
 
         {/* Product Image Container (sibling wishlist button avoids invalid button-inside-Link) */}
-        <div className="relative w-full h-[126px] sm:h-[180px] rounded-xl sm:rounded-[12px] overflow-hidden bg-[#F5F3EE] mb-2 sm:mb-3">
+        <div
+          className={`relative w-full rounded-xl sm:rounded-[12px] overflow-hidden bg-[#F5F3EE] mb-2 sm:mb-3 ${
+            compact ? "h-[126px] sm:h-[152px]" : "h-[126px] sm:h-[180px]"
+          }`}
+        >
           <Link href={productHref} className="block relative w-full h-full">
             <Image
               src={imgSrc}
@@ -191,7 +201,11 @@ const CategoryProductCard = ({
 
         {/* Title */}
         <Link href={productHref} className="block">
-          <h3 className="font-jakarta sm:font-playfair text-[13px] sm:text-[19.5px] font-bold text-[#122911] group-hover:text-[#2E7D32] transition-colors leading-snug mb-0.5 sm:mb-1 truncate sm:line-clamp-none">
+          <h3
+            className={`font-jakarta sm:font-playfair font-bold text-[#122911] group-hover:text-[#2E7D32] transition-colors leading-snug mb-0.5 sm:mb-1 truncate sm:line-clamp-2 ${
+              compact ? "text-[13px] sm:text-[16.5px]" : "text-[13px] sm:text-[19.5px]"
+            }`}
+          >
             {product.title}
           </h3>
         </Link>
@@ -203,12 +217,16 @@ const CategoryProductCard = ({
 
         {/* Desktop Description & Nutrient Pills (sm+) */}
         <div className="hidden sm:block">
-          <p className="text-[10.5px] text-[#5C635A] leading-[1.52] line-clamp-3 mb-2.5">
+          <p
+            className={`text-[10.5px] text-[#5C635A] leading-[1.52] ${
+              compact ? "line-clamp-2 mb-2" : "line-clamp-3 mb-2.5"
+            }`}
+          >
             {product.fullDescription}
           </p>
 
-          <div className="flex flex-wrap items-center gap-1 mb-3">
-            {product.metrics?.map((metric, idx) => (
+          <div className="flex flex-wrap items-center gap-1 mb-2.5">
+            {product.metrics?.slice(0, compact ? 2 : 6).map((metric, idx) => (
               <span
                 key={idx}
                 className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] bg-[#FAF9F5] border border-[#ECE8DF] text-[9px] font-medium text-[#5A5F58]"
@@ -246,11 +264,13 @@ const CategoryProductCard = ({
         {variantKeys.length > 0 && (
           <div className="hidden sm:block">
             <div className="flex items-center justify-between text-[9.5px] mb-1.5">
-              <span className="font-medium text-[#6A6F68]">Select Portion:</span>
+              <span className="font-medium text-[#6A6F68]">
+                {labels.select_portion_label || "Select Portion:"}
+              </span>
               <span className="text-[#858A82]">৳{activeVariant.perGram}/gram</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 mb-3">
+            <div className={`grid grid-cols-2 gap-1.5 ${compact ? "mb-2.5" : "mb-3"}`}>
               {variantKeys.map((wKey) => {
                 const variant = product.variants[wKey];
                 if (!variant) return null;
@@ -260,17 +280,19 @@ const CategoryProductCard = ({
                     key={wKey}
                     type="button"
                     onClick={() => setLocalWeight(wKey)}
-                    className={`flex flex-col items-start px-2.5 py-1.5 rounded-[10px] border text-left transition-all cursor-pointer ${
+                    className={`flex flex-col items-start rounded-[10px] border text-left transition-all cursor-pointer min-w-0 ${
+                      compact ? "px-2 py-1.5" : "px-2.5 py-1.5"
+                    } ${
                       isActive
                         ? "bg-[#F3F8F3] border-[#122911]"
                         : "bg-[#FAF9F5] border-[#ECE8DF] hover:border-[#D5CFC2]"
                     }`}
                   >
-                    <span className="text-[10.5px] font-bold text-[#122911] leading-tight">
+                    <span className="text-[10.5px] font-bold text-[#122911] leading-tight truncate w-full">
                       {variant.title || wKey}
                     </span>
                     <span
-                      className={`text-[9px] mt-0.5 font-medium leading-tight ${
+                      className={`text-[9px] mt-0.5 font-medium leading-tight truncate w-full ${
                         wKey === "500g" ? "text-[#2E7D32]" : "text-[#7A7E78]"
                       }`}
                     >
@@ -310,12 +332,20 @@ const CategoryProductCard = ({
         </div>
 
         {/* Desktop Price + Quantity Stepper + Add CTA (sm+) */}
-        <div className="hidden sm:flex items-center justify-between gap-2">
+        <div
+          className={`hidden sm:flex items-center justify-between gap-2 ${
+            compact ? "flex-wrap gap-y-2" : ""
+          }`}
+        >
           <div className="flex flex-col leading-none">
             <span className="text-[8.5px] font-medium text-[#858A82] mb-1">
-              Total Price:
+              {labels.total_price_label || "Total Price:"}
             </span>
-            <span className="text-[19px] font-extrabold text-[#122911] tracking-tight">
+            <span
+              className={`font-extrabold text-[#122911] tracking-tight ${
+                compact ? "text-[17px]" : "text-[19px]"
+              }`}
+            >
               ৳{activeVariant.price * qty}
             </span>
           </div>
@@ -357,7 +387,11 @@ const CategoryProductCard = ({
                 height={12}
                 className="w-3 h-3 object-contain brightness-0 invert shrink-0"
               />
-              <span>{isOutOfStock ? "Out of Stock" : "Add"}</span>
+              <span>
+                {isOutOfStock
+                  ? labels.out_of_stock_label || "Out of Stock"
+                  : labels.add_button_label || "Add"}
+              </span>
             </button>
           </div>
         </div>

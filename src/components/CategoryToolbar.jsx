@@ -19,6 +19,8 @@ const CategoryToolbar = ({
   onToggleNoSugar,
   onOpenFilters,
   activeFilterCount = 0,
+  labels = {},
+  weightOptions = ["250g", "500g"],
 }) => {
   return (
     <div className="bg-white rounded-xl sm:rounded-2xl border border-[#ECE8DF] px-3 sm:px-4 py-2.5 sm:py-3 mb-3.5 sm:mb-5 flex flex-col gap-2.5 shadow-2xs font-jakarta">
@@ -26,39 +28,32 @@ const CategoryToolbar = ({
         {/* Left: Count + Quick Size Switcher */}
         <div className="flex items-center justify-between sm:justify-start flex-wrap gap-2 text-[10.5px] sm:text-[11px]">
           <span className="text-[#5C635A] font-medium">
-            Showing{" "}
+            {labels.showing_label || "Showing"}{" "}
             <strong className="font-bold text-[#122911]">{visibleCount}</strong>{" "}
             of{" "}
             <strong className="font-bold text-[#122911]">{totalCount}</strong>{" "}
-            <span className="hidden xs:inline sm:inline">Harvest Items</span>
+            <span className="hidden xs:inline sm:inline">
+              {labels.items_label || "Harvest Items"}
+            </span>
           </span>
 
           <div className="flex items-center gap-1.5">
             <span className="hidden sm:inline text-[#D8D3C8]">|</span>
 
-            <button
-              type="button"
-              onClick={() => onChangeDefaultWeight("250g")}
-              className={`px-2 py-1 rounded-full sm:rounded-md text-[10px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                defaultWeight === "250g"
-                  ? "bg-[#122911] text-white"
-                  : "bg-[#F5F3EE] text-[#4E544C] hover:bg-[#ECE9E0]"
-              }`}
-            >
-              250g
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeDefaultWeight("500g")}
-              className={`px-2 py-1 rounded-full sm:rounded-md text-[10px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                defaultWeight === "500g"
-                  ? "bg-[#122911] text-white"
-                  : "bg-[#F5F3EE] text-[#4E544C] hover:bg-[#ECE9E0]"
-              }`}
-            >
-              500g
-            </button>
+            {weightOptions.map((wOpt) => (
+              <button
+                key={wOpt}
+                type="button"
+                onClick={() => onChangeDefaultWeight(wOpt)}
+                className={`px-2 py-1 rounded-full sm:rounded-md text-[10px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  defaultWeight === wOpt
+                    ? "bg-[#122911] text-white"
+                    : "bg-[#F5F3EE] text-[#4E544C] hover:bg-[#ECE9E0]"
+                }`}
+              >
+                {wOpt}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -71,7 +66,7 @@ const CategoryToolbar = ({
               aria-label="Search harvest products"
               value={searchTerm}
               onChange={(e) => onChangeSearchTerm?.(e.target.value)}
-              placeholder="Search fruits..."
+              placeholder={labels.search_placeholder || "Search fruits..."}
               className="w-full sm:w-48 bg-[#FAF9F5] border border-[#E5E1D7] rounded-lg pl-8 pr-2.5 py-1.5 text-[11px] text-[#122911] placeholder-[#8A8F87] focus:outline-none focus:border-[#122911]"
             />
           </div>
@@ -85,7 +80,7 @@ const CategoryToolbar = ({
                 : "bg-[#FAF9F5] border-[#E5E1D7] text-[#5C635A]"
             }`}
           >
-            In Stock
+            {labels.in_stock_label || "In Stock"}
           </button>
 
           <button
@@ -97,7 +92,7 @@ const CategoryToolbar = ({
                 : "bg-[#FAF9F5] border-[#E5E1D7] text-[#5C635A]"
             }`}
           >
-            0% Sugar
+            {labels.no_sugar_label || "0% Sugar"}
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -105,7 +100,7 @@ const CategoryToolbar = ({
               htmlFor="category-sort"
               className="text-[10.5px] font-medium text-[#7A7E78]"
             >
-              Sort:
+              {labels.sort_label || "Sort:"}
             </label>
             <select
               id="category-sort"

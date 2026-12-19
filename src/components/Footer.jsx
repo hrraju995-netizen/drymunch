@@ -26,6 +26,15 @@ const Footer = ({ data = footerData }) => {
             tone: i === 0 ? "amber" : "green",
           }))
         : data.badges,
+    fruitsHeading: f.col2_heading || data.fruitsHeading,
+    fruits:
+      Array.isArray(f.quick_links) && f.quick_links.length > 0
+        ? f.quick_links
+        : data.fruits,
+    dispatchHeading: f.dispatch_heading || data.dispatchHeading,
+    dispatchNote: f.dispatch_note || data.dispatchNote,
+    officeHeading: f.office_heading || data.officeHeading,
+    paymentLabel: f.payment_heading || data.paymentLabel,
     dispatchCards:
       f.dispatch_dhaka_title || f.dispatch_outside_title
         ? [
@@ -147,10 +156,10 @@ const Footer = ({ data = footerData }) => {
           {/* Column 2: 8 Signature Fruits */}
           <div className="lg:col-span-3">
             <h3 className="font-playfair text-[17px] sm:text-[18px] font-bold text-[#122911] mb-4">
-              {data.fruitsHeading}
+              {merged.fruitsHeading}
             </h3>
             <ul className="space-y-2 text-[11.5px] text-[#5D635B]">
-              {data.fruits.map((fruit, index) => (
+              {merged.fruits.map((fruit, index) => (
                 <li key={index}>
                   <Link
                     href={fruit.href || "/category"}
@@ -166,7 +175,7 @@ const Footer = ({ data = footerData }) => {
           {/* Column 3: Dispatch & Delivery */}
           <div className="lg:col-span-3">
             <h3 className="font-playfair text-[17px] sm:text-[18px] font-bold text-[#122911] mb-4">
-              {data.dispatchHeading}
+              {merged.dispatchHeading}
             </h3>
 
             <div className="space-y-2.5 mb-3.5">

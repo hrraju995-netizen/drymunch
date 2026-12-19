@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CmsPage;
+use App\Models\Faq;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
@@ -260,6 +261,102 @@ class AdminStoreManagementController extends Controller
         $count = CmsPage::whereIn('id', $validated['ids'])->update(['is_active' => $active]);
 
         return back()->with('success', "Updated {$count} CMS page(s).");
+    }
+
+    public function faqs(): View
+    {
+        $faqs = Faq::orderBy('sort_order')->orderBy('id')->get();
+        $shopFaq = $this->settings->getMerged('pages.shop')['faq'] ?? [];
+
+        return view('admin.faqs', compact('faqs', 'shopFaq'));
+    }
+
+    public function faqStore(Request $request): RedirectResponse
+    {
+        if ($request->input('_action') === 'save_header') {
+            $shop = $this->settings->getMerged('pages.shop');
+            $shop['faq'] = [
+                'enabled' => $request->boolean('faq_enabled'),
+                'eyebrow' => trim((string) $request->input('faq_eyebrow', $shop['faq']['eyebrow'] ?? '')),
+                'heading_1' => trim((string) $request->input('faq_heading_1', $shop['faq']['heading_1'] ?? '')),
+                'heading_2' => trim((string) $request->input('faq_heading_2', $shop['faq']['heading_2'] ?? '')),
+                'subtitle' => trim((string) $request->input('faq_subtitle', $shop['faq']['subtitle'] ?? '')),
+            ];
+            $this->settings->set('pages.shop', $shop, 'pages', false, true);
+
+            return back()->with('success', 'FAQ section heading & visibility updated.');
+        }
+
+        $validated = $request->validate([
+            'question' => ['required', 'string', 'max:300'],
+            'answer' => ['required', 'string', 'max:3000'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        $baseSlug = Str::slug(Str::limit($validated['question'], 60, '')) ?: 'faq';
+        $slug = $baseSlug;
+        $counter = 2;
+        while (Faq::where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-{$counter}";
+            $counter++;
+        }
+
+        Faq::create([
+            'slug' => $slug,
+            'question' => trim($validated['question']),
+            'answer' => trim($validated['answer']),
+            'sort_order' => (int) ($validated['sort_order'] ?? (Faq::max('sort_order') + 1)),
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
+        ]);
+
+        return back()->with('success', 'FAQ added successfully.');
+    }
+
+    public function faqUpdate(Request $request, int $id): RedirectResponse
+    {
+        $faq = Faq::findOrFail($id);
+        $validated = $request->validate([
+            'question' => ['required', 'string', 'max:300'],
+            'answer' => ['required', 'string', 'max:3000'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        $faq->update([
+            'question' => trim($validated['question']),
+            'answer' => trim($validated['answer']),
+            'sort_order' => (int) ($validated['sort_order'] ?? $faq->sort_order),
+            'is_active' => $request->boolean('is_active'),
+        ]);
+
+        return back()->with('success', 'FAQ updated successfully.');
+    }
+
+    public function faqDestroy(int $id): RedirectResponse
+    {
+        $faq = Faq::findOrFail($id);
+        $faq->delete();
+
+        return back()->with('success', 'FAQ deleted.');
+    }
+
+    public function faqsBulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:faqs,id'],
+            'bulk_action' => ['required', 'in:activate,deactivate,delete'],
+        ]);
+
+        if ($validated['bulk_action'] === 'delete') {
+            $count = Faq::whereIn('id', $validated['ids'])->delete();
+
+            return back()->with('success', "Deleted {$count} FAQ(s).");
+        }
+
+        $active = $validated['bulk_action'] === 'activate';
+        $count = Faq::whereIn('id', $validated['ids'])->update(['is_active' => $active]);
+
+        return back()->with('success', "Updated {$count} FAQ(s).");
     }
 
     public function customers(Request $request): View

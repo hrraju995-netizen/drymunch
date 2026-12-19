@@ -65,6 +65,7 @@ class AdminApiTest extends TestCase
             'address' => ['street' => 'Mirpur 10', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Mirpur', 'post_code' => '1216'],
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01755667788'),
             'items' => [['product_slug' => 'rajshahi-amrapali-mango', 'weight' => '250g', 'quantity' => 1]],
         ])->assertStatus(201);
 

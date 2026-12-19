@@ -9,7 +9,7 @@ import addToCardIcon from "./../asset/icon/addToCardIcon.png";
 import fallbackProductImg from "./../asset/image/product-1.png";
 import { useCart } from "@/context/CartContext";
 
-const ProductCard = ({ product }) => {
+const ProductCard = ({ product, quickAddLabel = "Quick Add" }) => {
   const { addItem } = useCart();
   const weights = Object.keys(product.variants || {});
   const defaultWeight = weights.includes("250g") ? "250g" : weights[0] || "250g";
@@ -232,7 +232,7 @@ const ProductCard = ({ product }) => {
               height={15}
               className="w-[15px] h-[15px] object-contain brightness-0 invert shrink-0"
             />
-            <span>{isOutOfStock ? "Out of Stock" : "Quick Add"}</span>
+            <span>{isOutOfStock ? "Out of Stock" : quickAddLabel}</span>
           </button>
         </div>
       </div>

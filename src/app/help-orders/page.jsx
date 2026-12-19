@@ -10,6 +10,7 @@ import { useSiteConfig } from "@/context/SiteConfigContext";
 export default function HelpOrdersPage() {
   const { user, isHydrated: authHydrated } = useAuth();
   const { config } = useSiteConfig();
+  const otherCfg = config?.pages?.other || {};
   const hotlinePhone = config?.header?.topbar?.hotline_phone || "+880 1711-254867";
   const [orderRef, setOrderRef] = useState("");
   const [phone, setPhone] = useState("");
@@ -69,13 +70,13 @@ export default function HelpOrdersPage() {
         <div className="text-center mb-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-[#EFE7D8] border border-[#E2D6C1] px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8B5E2B]">
             <PackageSearch className="w-3.5 h-3.5" />
-            Live Order Tracking &amp; Concierge
+            {otherCfg.track_eyebrow || "Live Order Tracking & Concierge"}
           </span>
           <h1 className="font-playfair text-3xl sm:text-4xl font-bold text-[#122911] mt-3">
-            Track Your Dry Munch Order
+            {otherCfg.track_heading || "Track Your Dry Munch Order"}
           </h1>
           <p className="text-sm text-[#546254] mt-2">
-            Enter your Order ID (e.g. <code>DM-823197</code>) and checkout mobile number to see live dispatch &amp; courier tracking.
+            {otherCfg.track_subtitle || "Enter your Order ID (e.g. DM-823197) and checkout mobile number to see live dispatch & courier tracking."}
           </p>
         </div>
 
@@ -84,22 +85,22 @@ export default function HelpOrdersPage() {
           className="bg-white rounded-2xl border border-[#E6E2D8] p-6 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
         >
           <div>
-            <label className="block text-xs font-bold text-[#122911] mb-1.5">Order Reference</label>
+            <label className="block text-xs font-bold text-[#122911] mb-1.5">{otherCfg.order_ref_label || "Order Reference"}</label>
             <input
               type="text"
               value={orderRef}
               onChange={(e) => setOrderRef(e.target.value)}
-              placeholder="DM-XXXXXX"
+              placeholder={otherCfg.order_ref_placeholder || "DM-XXXXXX"}
               className="w-full h-11 rounded-xl border border-[#DCD7CC] bg-[#FAF9F5] px-3.5 text-sm text-[#122911] focus:outline-none focus:border-[#1E3F20]"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#122911] mb-1.5">Mobile Number</label>
+            <label className="block text-xs font-bold text-[#122911] mb-1.5">{otherCfg.phone_label || "Mobile Number"}</label>
             <input
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="017XXXXXXXX"
+              placeholder={otherCfg.phone_placeholder || "017XXXXXXXX"}
               className="w-full h-11 rounded-xl border border-[#DCD7CC] bg-[#FAF9F5] px-3.5 text-sm text-[#122911] focus:outline-none focus:border-[#1E3F20]"
             />
           </div>
@@ -108,14 +109,14 @@ export default function HelpOrdersPage() {
             disabled={loading}
             className="h-11 rounded-xl bg-[#1E3F20] hover:bg-[#152D17] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
           >
-            {loading ? "Checking..." : "Track Order"}
+            {loading ? "Checking..." : (otherCfg.track_btn_label || "Track Order")}
           </button>
         </form>
 
         {user && myOrders.length > 0 && (
           <div className="mt-6 bg-white rounded-2xl border border-[#E6E2D8] p-6 shadow-sm">
             <h2 className="font-playfair text-xl font-bold text-[#122911] mb-3">
-              Your Recent Orders
+              {otherCfg.recent_orders_heading || "Your Recent Orders"}
             </h2>
             <div className="divide-y divide-[#F2EFE7]">
               {myOrders.map((ord) => (
@@ -234,12 +235,12 @@ export default function HelpOrdersPage() {
           <div className="flex items-center gap-3">
             <PhoneCall className="w-5 h-5 text-[#F6C86E]" />
             <div>
-              <div className="text-sm font-bold">Need Instant Delivery Assistance?</div>
-              <div className="text-xs text-[#DCE6DC]">Call or WhatsApp Dry Munch Dhaka Hotline: {hotlinePhone}</div>
+              <div className="text-sm font-bold">{otherCfg.help_banner_title || "Need Instant Delivery Assistance?"}</div>
+              <div className="text-xs text-[#DCE6DC]">{otherCfg.help_banner_sub || "Call or WhatsApp Dry Munch Dhaka Hotline:"} {hotlinePhone}</div>
             </div>
           </div>
           <Link href="/category" className="rounded-full bg-[#F6C86E] text-[#122911] px-4 py-2 text-xs font-bold">
-            Continue Shopping →
+            {otherCfg.continue_shopping_label || "Continue Shopping →"}
           </Link>
         </div>
       </div>

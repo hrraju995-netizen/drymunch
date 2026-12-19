@@ -13,6 +13,7 @@ const CheckoutDeliveryAndPayment = ({
   totalPayable,
 }) => {
   const { config } = useSiteConfig();
+  const checkoutCfg = config?.pages?.checkout || {};
   const shippingCfg = config?.shipping || {};
   const paymentsCfg = config?.payments || {};
   const dhakaFee = Number(shippingCfg.dhaka_fee ?? 80);
@@ -29,40 +30,40 @@ const CheckoutDeliveryAndPayment = ({
     {
       id: "cod",
       enabled: codAllowedForZone,
-      title: "Cash On Delivery (COD)",
-      badge: "Most Popular",
+      title: checkoutCfg.cod_title || "Cash On Delivery (COD)",
+      badge: checkoutCfg.cod_badge !== undefined ? checkoutCfg.cod_badge : "Most Popular",
       badgeStyle: "bg-[#EEF5EE] text-[#1D4722]",
-      desc: "Pay in cash or show QR code when you inspect the vacuum-sealed parcel at your door.",
+      desc: checkoutCfg.cod_desc || "Pay in cash or show QR code when you inspect the vacuum-sealed parcel at your door.",
       rightTag: "💵",
-      infoBox: `Pay in cash or MFS QR code when you inspect the vacuum-sealed parcel at your door. Keep exact change ready: ৳${totalPayable.toLocaleString()} BDT.`,
+      infoBox: `${checkoutCfg.cod_desc || "Pay in cash or MFS QR code when you inspect the vacuum-sealed parcel at your door."} Keep exact change ready: ৳${totalPayable.toLocaleString()} BDT.`,
     },
     {
       id: "bkash",
       enabled: paymentsCfg.bkash_enabled !== false,
-      title: "bKash Instant Checkout",
-      badge: "0% MFS Charge",
+      title: checkoutCfg.bkash_title || "bKash Instant Checkout",
+      badge: checkoutCfg.bkash_badge !== undefined ? checkoutCfg.bkash_badge : "0% MFS Charge",
       badgeStyle: "bg-[#FDF2D6] text-[#8A5A14]",
-      desc: "Automated bKash Merchant Gateway. Direct OTP & PIN confirmation on official popup.",
+      desc: checkoutCfg.bkash_desc || "Automated bKash Merchant Gateway. Direct OTP & PIN confirmation on official popup.",
       rightTag: "bKash",
       rightTagStyle: "bg-[#FCE7F3] text-[#DB2777] font-extrabold",
     },
     {
       id: "nagad",
       enabled: paymentsCfg.nagad_enabled !== false,
-      title: "Nagad Direct Payment",
-      badge: "Fast Track",
+      title: checkoutCfg.nagad_title || "Nagad Direct Payment",
+      badge: checkoutCfg.nagad_badge !== undefined ? checkoutCfg.nagad_badge : "Fast Track",
       badgeStyle: "bg-[#FDF2D6] text-[#8A5A14]",
-      desc: "Direct Postal Department Digital Financial Service gateway with 0% extra surcharge.",
+      desc: checkoutCfg.nagad_desc || "Direct Postal Department Digital Financial Service gateway with 0% extra surcharge.",
       rightTag: "Nagad",
       rightTagStyle: "bg-[#FFEDD5] text-[#EA580C] font-extrabold",
     },
     {
       id: "card",
       enabled: paymentsCfg.sslcommerz_enabled !== false,
-      title: "Online Banking / Cards (SSLCommerz)",
-      badge: "",
-      badgeStyle: "",
-      desc: "Visa, Mastercard, American Express, Citytouch, DBBL Nexus, Islami Bank iBanking.",
+      title: checkoutCfg.card_title || "Online Banking / Cards (SSLCommerz)",
+      badge: checkoutCfg.card_badge || "",
+      badgeStyle: "bg-[#E0F2FE] text-[#0369A1]",
+      desc: checkoutCfg.card_desc || "Visa, Mastercard, American Express, Citytouch, DBBL Nexus, Islami Bank iBanking.",
       rightTag: "💳",
     },
   ].filter((opt) => opt.enabled);
@@ -79,18 +80,16 @@ const CheckoutDeliveryAndPayment = ({
             </div>
             <div>
               <h2 className="font-playfair text-lg sm:text-xl font-bold text-[#122911] leading-snug">
-                <span className="hidden lg:inline">3. </span>Delivery Zone &amp;
-                Logistics
+                <span className="hidden lg:inline">3. </span>{checkoutCfg.delivery_title || "Delivery Zone & Logistics"}
               </h2>
               <p className="hidden lg:block text-[11px] text-[#6A6F68]">
-                Guaranteed climate-controlled transport in insulated metallic foil
-                packs.
+                {checkoutCfg.delivery_subtitle || "Guaranteed climate-controlled transport in insulated metallic foil packs."}
               </p>
             </div>
           </div>
 
           <span className="hidden lg:inline-block px-2.5 py-0.5 rounded-md bg-[#FDF2D6] text-[#8A5A14] text-[9.5px] font-bold shrink-0">
-            ✦ Vacuum Sealed Transit
+            {checkoutCfg.delivery_badge || "✦ Vacuum Sealed Transit"}
           </span>
         </div>
 
@@ -117,14 +116,13 @@ const CheckoutDeliveryAndPayment = ({
                   >
                     {deliveryZone === "dhaka" ? "✓" : ""}
                   </span>
-                  Inside Dhaka City
+                  {checkoutCfg.dhaka_title || "Inside Dhaka City"}
                 </span>
                 <span className="text-sm font-extrabold text-[#122911]">৳{dhakaFee}</span>
               </div>
 
               <p className="text-[10px] text-[#5C635A] leading-[1.5] mb-3">
-                Express {dhakaDays} Delivery via Dry Munch EcoFleet direct to
-                your door.
+                {checkoutCfg.dhaka_desc || `Express ${dhakaDays} Delivery via Dry Munch EcoFleet direct to your door.`}
               </p>
             </div>
 
@@ -160,7 +158,7 @@ const CheckoutDeliveryAndPayment = ({
                   >
                     {deliveryZone === "outside" ? "✓" : ""}
                   </span>
-                  Outside Dhaka
+                  {checkoutCfg.outside_title || "Outside Dhaka"}
                 </span>
                 <span className="text-sm font-extrabold text-[#122911]">
                   ৳{outsideFee}
@@ -168,8 +166,7 @@ const CheckoutDeliveryAndPayment = ({
               </div>
 
               <p className="text-[10px] text-[#5C635A] leading-[1.5] mb-3">
-                All 64 Districts via Pathao / Steadfast / RedX Courier with real-time
-                SMS tracking.
+                {checkoutCfg.outside_desc || "All 64 Districts via Pathao / Steadfast / RedX Courier with real-time SMS tracking."}
               </p>
             </div>
 
@@ -195,11 +192,10 @@ const CheckoutDeliveryAndPayment = ({
             </div>
             <div>
               <h2 className="font-playfair text-lg sm:text-xl font-bold text-[#122911] leading-snug">
-                <span className="hidden lg:inline">4. </span>Payment Method
-                <span className="hidden lg:inline"> Selection</span>
+                <span className="hidden lg:inline">4. </span>{checkoutCfg.payment_title || "Payment Method Selection"}
               </h2>
               <p className="hidden lg:block text-[11px] text-[#6A6F68]">
-                Official instant MFS gateways &amp; doorstep Cash on Delivery.
+                {checkoutCfg.payment_subtitle || "Official instant MFS gateways & doorstep Cash on Delivery."}
               </p>
             </div>
           </div>
@@ -290,7 +286,7 @@ const CheckoutDeliveryAndPayment = ({
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <h3 className="font-playfair text-base sm:text-lg font-bold text-[#122911] inline-flex items-center gap-2">
             <span className="lg:hidden text-xs">📝</span>
-            <span>Special Instructions for Rider (রাইডার)</span>
+            <span>{checkoutCfg.rider_note_title || "Special Instructions for Rider (রাইডার)"}</span>
           </h3>
           <span className="text-[10px] text-[#8A8F87]">Optional</span>
         </div>
@@ -299,7 +295,7 @@ const CheckoutDeliveryAndPayment = ({
           rows={2}
           value={riderNote}
           onChange={(e) => onChangeRiderNote(e.target.value)}
-          placeholder="e.g. Please ring doorbell twice, leave with reception if unavailable, or call 5 mins ahead."
+          placeholder={checkoutCfg.rider_note_placeholder || "e.g. Please ring doorbell twice, leave with reception if unavailable, or call 5 mins ahead."}
           className="w-full rounded-xl bg-[#FAF9F5] border border-[#EAE6DC] focus:border-[#122911] focus:bg-white px-3.5 py-2.5 text-xs text-[#122911] placeholder-[#9BA098] focus:outline-none transition-colors resize-none"
         />
       </div>

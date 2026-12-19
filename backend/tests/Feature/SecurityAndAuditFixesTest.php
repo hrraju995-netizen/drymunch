@@ -63,6 +63,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01712345678'),
             'items' => [
                 [
                     'product_slug' => $products[0]->slug,
@@ -93,6 +94,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01711111111'),
             'items' => [
                 [
                     'product_slug' => $product->slug,
@@ -108,6 +110,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01822222222'),
             'items' => [
                 [
                     'product_slug' => $product->slug,
@@ -130,6 +133,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01712345678'),
             'items' => [
                 [
                     'product_slug' => $product->slug,
@@ -159,7 +163,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'status' => 'delivered',
         ]);
         $missingIds->assertStatus(422);
-        $this->assertSame('pending', $order->fresh()->order_status);
+        $this->assertSame('confirmed', $order->fresh()->order_status);
     }
 
     public function test_payment_callback_rejects_wrong_gateway_and_cancelled_orders(): void
@@ -172,6 +176,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01712345678'),
             'items' => [
                 [
                     'product_slug' => $product->slug,
@@ -199,6 +204,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'bkash',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01755555555'),
             'items' => [
                 [
                     'product_slug' => $product->slug,
@@ -235,6 +241,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01712345678'),
             'items' => [
                 [
                     'product_slug' => $product->slug,
@@ -339,6 +346,7 @@ class SecurityAndAuditFixesTest extends TestCase
             'address' => $this->sampleAddress(),
             'delivery_zone' => 'dhaka',
             'payment_method' => 'cod',
+            'otp_verification_token' => $this->issueVerifiedOtpToken('01712345678'),
             'items' => [
                 [
                     'product_slug' => $product->slug,
@@ -403,7 +411,7 @@ class SecurityAndAuditFixesTest extends TestCase
         $order1 = Order::where('order_ref', $order1Res->json('order.order_ref'))->firstOrFail();
         $this->assertNotNull($order1->phone_verified_at);
 
-        // Reusing the same consumed token on Order 2 must NOT verify phone_verified_at again
+        // Reusing the same consumed token on Order 2 must be rejected with 422
         $order2Res = $this->postJson('/api/v1/orders', [
             'customer' => $this->sampleCustomer($phone),
             'address' => $this->sampleAddress(),
@@ -418,10 +426,10 @@ class SecurityAndAuditFixesTest extends TestCase
                 ],
             ],
         ]);
-        $order2Res->assertStatus(201);
+        $order2Res->assertStatus(422)
+            ->assertJsonValidationErrors(['otp_verification_token']);
 
-        $order2 = Order::where('order_ref', $order2Res->json('order.order_ref'))->firstOrFail();
-        $this->assertNull($order2->phone_verified_at);
+        $this->assertSame(1, Order::count());
     }
 
     public function test_html_sanitizer_strips_xss_and_neutralizes_csv_formulas(): void
