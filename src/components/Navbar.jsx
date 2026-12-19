@@ -21,6 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import Menubar, { navItems } from "@/components/Menubar";
 import TopCartDrawer from "@/components/TopCartDrawer";
+import NavbarSearch from "@/components/NavbarSearch";
 
 const Navbar = () => {
   const pathname = usePathname();
@@ -64,13 +65,6 @@ const Navbar = () => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen, accountMenuOpen]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    const q = searchQuery.trim();
-    setMobileSearchOpen(false);
-    router.push(q ? `/category?q=${encodeURIComponent(q)}` : "/category");
-  };
-
   const handleLogout = async () => {
     setAccountMenuPath(null);
     setOpenMenuPath(null);
@@ -91,7 +85,10 @@ const Navbar = () => {
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
-                onClick={() => setOpenMenuPath(pathname)}
+                onClick={() => {
+                  setMobileSearchOpen(false);
+                  setOpenMenuPath(pathname);
+                }}
                 aria-label="Open navigation menu"
                 className="w-8 h-8 rounded-lg hover:bg-[#EFECE4] active:scale-95 flex items-center justify-center text-[#122911] transition-all cursor-pointer shrink-0"
               >
@@ -148,9 +145,10 @@ const Navbar = () => {
               {isAuthenticated ? (
                 <button
                   type="button"
-                  onClick={() =>
-                    setAccountMenuPath(accountMenuOpen ? null : pathname)
-                  }
+                  onClick={() => {
+                    setMobileSearchOpen(false);
+                    setAccountMenuPath(accountMenuOpen ? null : pathname);
+                  }}
                   aria-label="Account Menu"
                   className="w-8 h-8 rounded-full bg-[#1E3F20] text-white text-[11px] font-extrabold flex items-center justify-center cursor-pointer"
                 >
@@ -170,18 +168,16 @@ const Navbar = () => {
 
           {/* Mobile Expandable Search Input */}
           {mobileSearchOpen && (
-            <form onSubmit={handleSearch} className="mt-2.5 md:hidden">
-              <div className="relative w-full flex items-center">
-                <Search className="w-4 h-4 text-[#5C635A] absolute left-3.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full bg-[#F3F2EE] text-[#122911] placeholder-[#787E75] text-xs font-medium pl-10 pr-4 py-2.5 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#122911]/20"
-                />
-              </div>
-            </form>
+            <div className="mt-2.5 md:hidden">
+              <NavbarSearch
+                variant="mobile"
+                autoFocus
+                query={searchQuery}
+                onQueryChange={setSearchQuery}
+                placeholder={searchPlaceholder}
+                onNavigate={() => setMobileSearchOpen(false)}
+              />
+            </div>
           )}
 
           {/* Tablet & Desktop Bar (>= md) */}
@@ -200,21 +196,13 @@ const Navbar = () => {
             </Link>
 
             {/* Center: Search Bar */}
-            <form
-              onSubmit={handleSearch}
-              className="flex items-center flex-1 max-w-[580px] mx-auto"
-            >
-              <div className="relative w-full flex items-center">
-                <Search className="w-[18px] h-[18px] text-[#5C635A] absolute left-4 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full bg-[#F3F2EE] text-[#122911] placeholder-[#787E75] text-sm font-medium pl-11 pr-4 py-3 rounded-xl border border-transparent focus:border-[#122911]/20 focus:bg-white focus:outline-none transition-all font-jakarta"
-                />
-              </div>
-            </form>
+            <NavbarSearch
+              variant="desktop"
+              query={searchQuery}
+              onQueryChange={setSearchQuery}
+              placeholder={searchPlaceholder}
+              className="flex-1 max-w-[580px] mx-auto"
+            />
 
             {/* Right: Action Pills (Help & Orders, Top Cart Drawer Trigger, Profile) */}
             <div className="flex items-center gap-3 lg:gap-3.5 shrink-0 relative">

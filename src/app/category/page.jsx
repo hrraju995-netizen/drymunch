@@ -309,12 +309,26 @@ function CategoryPageInner() {
       );
     };
 
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const stripTags = (val) =>
+      String(val || "")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
     const list = catalogProducts.filter((item) => {
-      if (q) {
-        const hay = `${item.title || ""} ${item.fullDescription || ""} ${
-          item.locationPill || ""
-        }`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (tokens.length > 0) {
+        const hay = [
+          stripTags(item.title),
+          stripTags(item.description),
+          stripTags(item.fullDescription),
+          stripTags(item.locationPill),
+          stripTags(item.originTag),
+          stripTags(item.subOrigin),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!tokens.every((token) => hay.includes(token))) return false;
       }
 
       if (activePill === "mango") {

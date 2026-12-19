@@ -23,12 +23,14 @@ class ProductController extends Controller
             ->where('is_active', true);
 
         if ($request->filled('q')) {
-            $q = strtolower(trim((string) $request->input('q')));
+            $q = mb_strtolower(trim((string) $request->input('q')), 'UTF-8');
             $query->where(function ($sub) use ($q) {
                 $sub->whereRaw('LOWER(title) LIKE ?', ["%{$q}%"])
+                    ->orWhereRaw('LOWER(short_description) LIKE ?', ["%{$q}%"])
                     ->orWhereRaw('LOWER(full_description) LIKE ?', ["%{$q}%"])
                     ->orWhereRaw('LOWER(location_pill) LIKE ?', ["%{$q}%"])
-                    ->orWhereRaw('LOWER(origin_tag) LIKE ?', ["%{$q}%"]);
+                    ->orWhereRaw('LOWER(origin_tag) LIKE ?', ["%{$q}%"])
+                    ->orWhereRaw('LOWER(sub_origin) LIKE ?', ["%{$q}%"]);
             });
         }
 
