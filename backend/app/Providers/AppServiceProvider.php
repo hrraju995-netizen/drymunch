@@ -31,9 +31,8 @@ class AppServiceProvider extends ServiceProvider
         $stampFile = storage_path('framework/cache/dm_release_stamp.txt');
         if (@file_get_contents($stampFile) !== self::RELEASE_STAMP) {
             try {
-                if ($this->app->routesAreCached()) {
-                    @unlink($this->app->getCachedRoutesPath());
-                }
+                // Note: never delete the route cache here — RouteServiceProvider
+                // requires it later in this same request. Route cache is rebuilt on deploy.
                 Artisan::call('view:clear');
                 Cache::forget(SiteSettingService::CACHE_KEY);
                 if (function_exists('opcache_reset')) {
