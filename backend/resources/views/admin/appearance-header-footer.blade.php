@@ -201,7 +201,52 @@
                 <div>
                     <div class="card">
                         <h2>Quick Add to Menu</h2>
-                        <p class="help-text" style="margin-bottom:12px;">Click <strong>+ Add</strong> next to any page, category, or custom link.</p>
+                        <p class="help-text" style="margin-bottom:12px;">Click <strong>+ Add</strong> next to any store shortcut, category, sub-category, CMS page, or custom link.</p>
+
+                        <div style="margin-bottom:14px;">
+                            <label class="field">Store Shortcuts</label>
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem('Home', '/')">+ Home</button>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem('Shop Superfoods', '/category')">+ Shop All</button>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem('Track Order', '/help-orders')">+ Track Order</button>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom:14px;">
+                            <label class="field">Categories (Top-Level)</label>
+                            @if ($categories->isNotEmpty())
+                                <div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;">
+                                    @foreach ($categories as $cat)
+                                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #ECE8DF;border-radius:9px;background:#FAF9F5;font-size:12.5px;">
+                                            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>{{ $cat->name }}</strong> <small style="color:#646B61;">/category?cat={{ $cat->slug }}</small></span>
+                                            <button type="button" class="btn btn-outline btn-sm" style="flex-shrink:0;" onclick="addHeaderMenuItem({{ json_encode($cat->name) }}, {{ json_encode('/category?cat=' . $cat->slug) }})">+ Add</button>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <p class="help-text" style="margin:0;">No active top-level categories yet. <a href="{{ route('admin.categories') }}" style="color:#122911;font-weight:700;text-decoration:underline;">Create Categories</a></p>
+                            @endif
+                        </div>
+
+                        <div style="margin-bottom:14px;">
+                            <label class="field">Sub-Categories</label>
+                            @if ($subcategories->isNotEmpty())
+                                <div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;">
+                                    @foreach ($subcategories as $sub)
+                                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #EFE2CE;border-radius:9px;background:#FDF6EB;font-size:12.5px;">
+                                            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                <strong>{{ $sub->name }}</strong>
+                                                <small style="color:#8B5E2B;font-weight:700;">↳ {{ $sub->parent->name ?? 'Parent' }}</small>
+                                                <small style="color:#646B61;display:block;">/category?sub={{ $sub->slug }}</small>
+                                            </span>
+                                            <button type="button" class="btn btn-outline btn-sm" style="flex-shrink:0;" onclick="addHeaderMenuItem({{ json_encode($sub->name) }}, {{ json_encode('/category?sub=' . $sub->slug) }})">+ Add</button>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <p class="help-text" style="margin:0;">No active sub-categories yet. <a href="{{ route('admin.categories') }}" style="color:#122911;font-weight:700;text-decoration:underline;">Manage Categories &amp; Sub-Categories</a></p>
+                            @endif
+                        </div>
 
                         <div style="margin-bottom:14px;">
                             <label class="field">Published CMS Pages</label>
@@ -211,18 +256,6 @@
                                         <span><strong>{{ $p->title }}</strong> <small style="color:#646B61;">/{{ $p->slug }}</small></span>
                                         <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem({{ json_encode(\Illuminate\Support\Str::limit($p->title, 26, '')) }}, {{ json_encode('/' . $p->slug) }})">+ Add</button>
                                     </div>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div style="margin-bottom:14px;">
-                            <label class="field">Categories &amp; Store Shortcuts</label>
-                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem('Home', '/')">+ Home</button>
-                                <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem('Shop Superfoods', '/category')">+ Shop All</button>
-                                <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem('Track Order', '/help-orders')">+ Track Order</button>
-                                @foreach ($categories as $cat)
-                                    <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem({{ json_encode($cat->name) }}, {{ json_encode('/category?category=' . $cat->slug) }})">+ {{ $cat->name }}</button>
                                 @endforeach
                             </div>
                         </div>
@@ -386,6 +419,24 @@ function escapeMenuAttr(v) {
 
 function addHeaderMenuItem(label, href) {
     const list = document.getElementById('headerMenuList');
+    const targetHref = String(href ?? '').trim();
+    const existingRow = Array.from(list.querySelectorAll('.menu-item-row')).find((r) => {
+        const input = r.querySelector('input[name="nav_href[]"]');
+        return input && input.value.trim() === targetHref;
+    });
+    if (existingRow) {
+        const prevBorder = existingRow.style.borderColor;
+        const prevBg = existingRow.style.background;
+        existingRow.style.borderColor = '#E5A93D';
+        existingRow.style.background = '#FDF6EB';
+        existingRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        existingRow.querySelector('input[name="nav_label[]"]')?.focus();
+        setTimeout(() => {
+            existingRow.style.borderColor = prevBorder || '#E5E0D5';
+            existingRow.style.background = prevBg || '#FAF9F5';
+        }, 1200);
+        return;
+    }
     const row = document.createElement('div');
     row.className = 'menu-item-row';
     row.style.cssText = 'display:grid;grid-template-columns:auto 1fr 1fr auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid #E5E0D5;border-radius:10px;background:#FAF9F5;';

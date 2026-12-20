@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Services\SiteSettingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -12,6 +13,10 @@ use Illuminate\View\View;
 
 class AdminTaxonomyController extends Controller
 {
+    public function __construct(private readonly SiteSettingService $settings)
+    {
+    }
+
     public function categories(): View
     {
         $categories = Category::with(['parent:id,name'])
@@ -23,7 +28,23 @@ class AdminTaxonomyController extends Controller
 
         $rootCategories = Category::whereNull('parent_id')->orderBy('sort_order')->orderBy('name')->get();
 
-        return view('admin.categories', compact('categories', 'rootCategories'));
+        $navbar = $this->settings->getMerged('header.navbar');
+        $navItems = is_array($navbar['nav_items'] ?? null) ? $navbar['nav_items'] : [];
+        $menuCategoryIds = [];
+        $menuLabelsByCategoryId = [];
+
+        foreach ($categories as $cat) {
+            foreach ($navItems as $item) {
+                $href = (string) ($item['href'] ?? '');
+                if ($this->categoryMatchesMenuHref($cat, $href)) {
+                    $menuCategoryIds[] = $cat->id;
+                    $menuLabelsByCategoryId[$cat->id] = (string) ($item['label'] ?? $cat->name);
+                    break;
+                }
+            }
+        }
+
+        return view('admin.categories', compact('categories', 'rootCategories', 'menuCategoryIds', 'menuLabelsByCategoryId'));
     }
 
     public function categoryStore(Request $request): RedirectResponse
@@ -38,6 +59,8 @@ class AdminTaxonomyController extends Controller
             'seo_description' => ['nullable', 'string', 'max:500'],
             'image_file' => ['nullable', 'image', 'max:2048'],
             'image_url' => ['nullable', 'string', 'max:500'],
+            'add_to_menu' => ['nullable', 'boolean'],
+            'menu_label' => ['nullable', 'string', 'max:80'],
         ]);
 
         if (!empty($validated['parent_id'])) {
@@ -54,7 +77,7 @@ class AdminTaxonomyController extends Controller
             $imageUrl = asset('storage/' . $path);
         }
 
-        Category::create([
+        $created = Category::create([
             'name' => $validated['name'],
             'slug' => $slug,
             'parent_id' => !empty($validated['parent_id']) ? (int) $validated['parent_id'] : null,
@@ -65,6 +88,10 @@ class AdminTaxonomyController extends Controller
             'seo_title' => $validated['seo_title'] ?? null,
             'seo_description' => $validated['seo_description'] ?? null,
         ]);
+
+        if ($request->boolean('add_to_menu')) {
+            $this->syncCategoryInHeaderMenu($created, true, $validated['menu_label'] ?? null);
+        }
 
         return back()->with('success', "Category \"{$validated['name']}\" created.");
     }
@@ -82,6 +109,8 @@ class AdminTaxonomyController extends Controller
             'seo_title' => ['nullable', 'string', 'max:160'],
             'seo_description' => ['nullable', 'string', 'max:500'],
             'image_file' => ['nullable', 'image', 'max:2048'],
+            'add_to_menu' => ['nullable', 'boolean'],
+            'menu_label' => ['nullable', 'string', 'max:80'],
         ]);
 
         $parentId = !empty($validated['parent_id']) ? (int) $validated['parent_id'] : null;
@@ -112,13 +141,35 @@ class AdminTaxonomyController extends Controller
             'seo_description' => $validated['seo_description'] ?? $category->seo_description,
         ]);
 
+        $category->refresh();
+
+        if ($request->has('add_to_menu')) {
+            $this->syncCategoryInHeaderMenu($category, $request->boolean('add_to_menu'), $validated['menu_label'] ?? null);
+        } elseif ($this->isCategoryInHeaderMenu($category)) {
+            $this->syncCategoryInHeaderMenu($category, true, $validated['menu_label'] ?? null);
+        }
+
         return back()->with('success', "Category \"{$category->name}\" updated.");
+    }
+
+    public function categoryToggleMenu(int $id): RedirectResponse
+    {
+        $category = Category::findOrFail($id);
+        $inMenu = $this->isCategoryInHeaderMenu($category);
+        $this->syncCategoryInHeaderMenu($category, !$inMenu);
+
+        $message = $inMenu
+            ? "Removed \"{$category->name}\" from the header menu bar."
+            : "Added \"{$category->name}\" to the header menu bar.";
+
+        return back()->with('success', $message);
     }
 
     public function categoryDestroy(int $id): RedirectResponse
     {
         $category = Category::findOrFail($id);
         $name = $category->name;
+        $this->syncCategoryInHeaderMenu($category, false);
         $category->delete();
 
         return back()->with('success', "Category \"{$name}\" deleted.");
@@ -133,6 +184,10 @@ class AdminTaxonomyController extends Controller
         ]);
 
         if ($validated['bulk_action'] === 'delete') {
+            $cats = Category::whereIn('id', $validated['ids'])->get();
+            foreach ($cats as $cat) {
+                $this->syncCategoryInHeaderMenu($cat, false);
+            }
             $count = Category::whereIn('id', $validated['ids'])->delete();
 
             return back()->with('success', "Deleted {$count} category/categories.");
@@ -245,6 +300,96 @@ class AdminTaxonomyController extends Controller
         $count = Brand::whereIn('id', $validated['ids'])->update(['is_active' => $active]);
 
         return back()->with('success', "Updated {$count} brand(s).");
+    }
+
+    private function categoryMenuHref(Category $category): string
+    {
+        return $category->parent_id !== null
+            ? '/category?sub=' . $category->slug
+            : '/category?cat=' . $category->slug;
+    }
+
+    private function categoryMatchesMenuHref(Category $category, string $href): bool
+    {
+        $trimmed = trim($href);
+        if ($trimmed === '') {
+            return false;
+        }
+
+        $direct = [
+            '/category?cat=' . $category->slug,
+            '/category?category=' . $category->slug,
+            '/category?sub=' . $category->slug,
+            '/category?subcategory=' . $category->slug,
+        ];
+        if (in_array($trimmed, $direct, true)) {
+            return true;
+        }
+
+        $parts = parse_url($trimmed);
+        if (!is_array($parts) || ($parts['path'] ?? '') !== '/category' || empty($parts['query'])) {
+            return false;
+        }
+
+        parse_str($parts['query'], $query);
+        $sub = (string) ($query['sub'] ?? ($query['subcategory'] ?? ''));
+        $cat = (string) ($query['cat'] ?? ($query['category'] ?? ''));
+
+        if ($category->parent_id !== null) {
+            return $sub === $category->slug;
+        }
+
+        return $sub === '' && $cat === $category->slug;
+    }
+
+    private function isCategoryInHeaderMenu(Category $category): bool
+    {
+        $navbar = $this->settings->getMerged('header.navbar');
+        $items = is_array($navbar['nav_items'] ?? null) ? $navbar['nav_items'] : [];
+
+        foreach ($items as $item) {
+            if ($this->categoryMatchesMenuHref($category, (string) ($item['href'] ?? ''))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function syncCategoryInHeaderMenu(Category $category, bool $shouldInclude, ?string $customLabel = null): void
+    {
+        $navbar = $this->settings->getMerged('header.navbar');
+        $items = is_array($navbar['nav_items'] ?? null) ? $navbar['nav_items'] : [];
+        $targetHref = $this->categoryMenuHref($category);
+        $trimmedLabel = trim((string) $customLabel);
+
+        if ($shouldInclude) {
+            $updated = false;
+            foreach ($items as $idx => $item) {
+                if ($this->categoryMatchesMenuHref($category, (string) ($item['href'] ?? ''))) {
+                    $items[$idx]['href'] = $targetHref;
+                    if ($trimmedLabel !== '') {
+                        $items[$idx]['label'] = $trimmedLabel;
+                    }
+                    $updated = true;
+                    break;
+                }
+            }
+            if (!$updated) {
+                $items[] = [
+                    'label' => $trimmedLabel !== '' ? $trimmedLabel : $category->name,
+                    'href' => $targetHref,
+                ];
+            }
+        } else {
+            $items = array_filter(
+                $items,
+                fn ($item) => !$this->categoryMatchesMenuHref($category, (string) ($item['href'] ?? ''))
+            );
+        }
+
+        $navbar['nav_items'] = array_values($items);
+        $this->settings->set('header.navbar', $navbar, 'header', false, true);
     }
 
     private function uniqueSlug(string $modelClass, string $seed, ?int $ignoreId = null): string

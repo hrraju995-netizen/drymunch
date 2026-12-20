@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Search,
   Headphones,
@@ -19,9 +19,47 @@ import mainLogo from "./../../public/mainLogo.png";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { useSiteConfig } from "@/context/SiteConfigContext";
-import Menubar, { navItems } from "@/components/Menubar";
+import Menubar, { isNavItemActive, navItems } from "@/components/Menubar";
 import TopCartDrawer from "@/components/TopCartDrawer";
 import NavbarSearch from "@/components/NavbarSearch";
+
+function MobileDrawerNavLinks({ dynamicNavItems, pathname, searchParams, onNavigate }) {
+  return (
+    <ul className="space-y-1.5">
+      {dynamicNavItems.map((item, idx) => {
+        const isActive = isNavItemActive(item.href, pathname, searchParams);
+
+        return (
+          <li key={`${item.href}-${idx}`}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              className={`block px-4 py-2.5 rounded-xl text-sm transition-colors ${
+                isActive
+                  ? "bg-[#122911] text-white font-semibold"
+                  : "text-[#1E221D] hover:bg-[#F3F2EE] font-medium"
+              }`}
+            >
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function MobileDrawerNavLinksWithSearchParams({ dynamicNavItems, pathname, onNavigate }) {
+  const searchParams = useSearchParams();
+  return (
+    <MobileDrawerNavLinks
+      dynamicNavItems={dynamicNavItems}
+      pathname={pathname}
+      searchParams={searchParams}
+      onNavigate={onNavigate}
+    />
+  );
+}
 
 const Navbar = () => {
   const pathname = usePathname();
@@ -375,31 +413,22 @@ const Navbar = () => {
                 </button>
               </div>
 
-              <ul className="space-y-1.5">
-                {dynamicNavItems.map((item, idx) => {
-                  const isActive =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname === item.href ||
-                        pathname.startsWith(`${item.href}/`);
-
-                  return (
-                    <li key={`${item.href}-${idx}`}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setOpenMenuPath(null)}
-                        className={`block px-4 py-2.5 rounded-xl text-sm transition-colors ${
-                          isActive
-                            ? "bg-[#122911] text-white font-semibold"
-                            : "text-[#1E221D] hover:bg-[#F3F2EE] font-medium"
-                        }`}
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+              <Suspense
+                fallback={
+                  <MobileDrawerNavLinks
+                    dynamicNavItems={dynamicNavItems}
+                    pathname={pathname}
+                    searchParams={null}
+                    onNavigate={() => setOpenMenuPath(null)}
+                  />
+                }
+              >
+                <MobileDrawerNavLinksWithSearchParams
+                  dynamicNavItems={dynamicNavItems}
+                  pathname={pathname}
+                  onNavigate={() => setOpenMenuPath(null)}
+                />
+              </Suspense>
             </div>
 
             <div className="pt-4 border-t border-[#ECE8DF] space-y-2.5 text-xs">

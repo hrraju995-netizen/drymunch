@@ -86,9 +86,21 @@ class AdminAppearanceController extends Controller
         $navbar = $this->settings->getMerged('header.navbar');
         $footer = $this->settings->getMerged('footer.config');
         $cmsPages = CmsPage::where('is_active', true)->orderBy('title')->get();
-        $categories = Category::where('is_active', true)->whereNull('parent_id')->orderBy('sort_order')->orderBy('name')->get();
+        $categories = Category::where('is_active', true)
+            ->whereNull('parent_id')
+            ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('name')])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
 
-        return view('admin.appearance-header-footer', compact('topbar', 'navbar', 'footer', 'cmsPages', 'categories'));
+        $subcategories = Category::where('is_active', true)
+            ->whereNotNull('parent_id')
+            ->with('parent:id,name,slug')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.appearance-header-footer', compact('topbar', 'navbar', 'footer', 'cmsPages', 'categories', 'subcategories'));
     }
 
     public function saveHeaderFooter(Request $request): RedirectResponse

@@ -70,10 +70,10 @@ function CategoryPageInner() {
   const [prevUrlKey, setPrevUrlKey] = useState(urlKey);
 
   const [selectedCategorySlug, setSelectedCategorySlug] = useState(
-    () => searchParams.get("cat") || ""
+    () => searchParams.get("cat") || searchParams.get("category") || ""
   );
   const [selectedSubcategorySlug, setSelectedSubcategorySlug] = useState(
-    () => searchParams.get("sub") || ""
+    () => searchParams.get("sub") || searchParams.get("subcategory") || ""
   );
   const [selectedBrandSlug, setSelectedBrandSlug] = useState(
     () => searchParams.get("brand") || ""
@@ -96,10 +96,13 @@ function CategoryPageInner() {
 
   if (prevUrlKey !== urlKey) {
     setPrevUrlKey(urlKey);
-    setSelectedCategorySlug(searchParams.get("cat") || "");
-    setSelectedSubcategorySlug(searchParams.get("sub") || "");
+    const urlCat = searchParams.get("cat") || searchParams.get("category") || "";
+    const urlSub = searchParams.get("sub") || searchParams.get("subcategory") || "";
+    setSelectedCategorySlug(urlCat);
+    setSelectedSubcategorySlug(urlSub);
     setSelectedBrandSlug(searchParams.get("brand") || "");
     setSearchTerm(searchParams.get("q") || "");
+    setActivePill("all");
     setExtraBatches(0);
     setCurrentPage(1);
   }
@@ -357,7 +360,8 @@ function CategoryPageInner() {
 
       if (
         selectedSubcategorySlug &&
-        item.subcategory?.slug !== selectedSubcategorySlug
+        item.subcategory?.slug !== selectedSubcategorySlug &&
+        item.category?.slug !== selectedSubcategorySlug
       ) {
         return false;
       }

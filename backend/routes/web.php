@@ -51,6 +51,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/categories', [AdminTaxonomyController::class, 'categories'])->name('categories');
             Route::post('/categories/bulk', [AdminTaxonomyController::class, 'categoriesBulk'])->name('categories.bulk');
             Route::post('/categories', [AdminTaxonomyController::class, 'categoryStore'])->name('categories.store');
+            Route::post('/categories/{id}/toggle-menu', [AdminTaxonomyController::class, 'categoryToggleMenu'])->name('categories.toggle_menu');
             Route::patch('/categories/{id}', [AdminTaxonomyController::class, 'categoryUpdate'])->name('categories.update');
             Route::delete('/categories/{id}', [AdminTaxonomyController::class, 'categoryDestroy'])->name('categories.destroy');
 

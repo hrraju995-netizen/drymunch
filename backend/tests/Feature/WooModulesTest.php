@@ -389,4 +389,114 @@ class WooModulesTest extends TestCase
             ->assertJsonPath('data.sections.home.signature_fruits.max_items', 4)
             ->assertJsonPath('data.sections.home.signature_fruits.quick_add_label', 'Add Now');
     }
+
+    public function test_categories_and_subcategories_can_be_assigned_independently_to_header_menu(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+
+        // 1. Create top-level category with add_to_menu enabled
+        $this->actingAs($admin)
+            ->post('/admin/categories', [
+                'name' => 'Freeze Dried Berries',
+                'slug' => 'freeze-dried-berries',
+                'add_to_menu' => '1',
+            ])
+            ->assertRedirect();
+
+        $parent = Category::where('slug', 'freeze-dried-berries')->firstOrFail();
+
+        $navItems = $this->getJson('/api/v1/site-config')
+            ->assertOk()
+            ->json('data.header.navbar.nav_items');
+
+        $this->assertTrue(collect($navItems)->contains(
+            fn ($item) => ($item['href'] ?? '') === '/category?cat=freeze-dried-berries'
+                && ($item['label'] ?? '') === 'Freeze Dried Berries'
+        ));
+
+        // 2. Create sub-category with add_to_menu enabled and custom label
+        $this->actingAs($admin)
+            ->post('/admin/categories', [
+                'name' => 'Panchagarh Strawberries',
+                'slug' => 'panchagarh-strawberries',
+                'parent_id' => $parent->id,
+                'add_to_menu' => '1',
+                'menu_label' => 'Strawberries',
+            ])
+            ->assertRedirect();
+
+        $sub = Category::where('slug', 'panchagarh-strawberries')->firstOrFail();
+
+        $navItems = $this->getJson('/api/v1/site-config')
+            ->assertOk()
+            ->json('data.header.navbar.nav_items');
+
+        $this->assertTrue(collect($navItems)->contains(
+            fn ($item) => ($item['href'] ?? '') === '/category?sub=panchagarh-strawberries'
+                && ($item['label'] ?? '') === 'Strawberries'
+        ));
+
+        // 3. Toggle sub-category off and back on via 1-click route
+        $this->actingAs($admin)
+            ->post("/admin/categories/{$sub->id}/toggle-menu")
+            ->assertRedirect();
+
+        $navItems = $this->getJson('/api/v1/site-config')->json('data.header.navbar.nav_items');
+        $this->assertFalse(collect($navItems)->contains(
+            fn ($item) => ($item['href'] ?? '') === '/category?sub=panchagarh-strawberries'
+        ));
+
+        $this->actingAs($admin)
+            ->post("/admin/categories/{$sub->id}/toggle-menu")
+            ->assertRedirect();
+
+        $navItems = $this->getJson('/api/v1/site-config')->json('data.header.navbar.nav_items');
+        $this->assertTrue(collect($navItems)->contains(
+            fn ($item) => ($item['href'] ?? '') === '/category?sub=panchagarh-strawberries'
+        ));
+
+        // 4. Uncheck add_to_menu on parent edit removes it from header menu
+        $this->actingAs($admin)
+            ->patch("/admin/categories/{$parent->id}", [
+                'name' => 'Freeze Dried Berries',
+                'is_active' => '1',
+                'add_to_menu' => '0',
+            ])
+            ->assertRedirect();
+
+        $navItems = $this->getJson('/api/v1/site-config')->json('data.header.navbar.nav_items');
+        $this->assertFalse(collect($navItems)->contains(
+            fn ($item) => ($item['href'] ?? '') === '/category?cat=freeze-dried-berries'
+        ));
+
+        // 5. Menu Builder page renders both Category and Sub-Category quick-add links
+        $this->actingAs($admin)
+            ->get('/admin/appearance/header-footer')
+            ->assertOk()
+            ->assertSee('/category?cat=freeze-dried-berries', false)
+            ->assertSee('/category?sub=panchagarh-strawberries', false);
+
+        // Save both explicitly through Menu Builder
+        $this->actingAs($admin)
+            ->post('/admin/appearance/header-footer', [
+                'nav_label' => ['Home', 'Freeze Dried Berries', 'Strawberries'],
+                'nav_href' => ['/', '/category?cat=freeze-dried-berries', '/category?sub=panchagarh-strawberries'],
+            ])
+            ->assertRedirect();
+
+        $navItems = $this->getJson('/api/v1/site-config')->json('data.header.navbar.nav_items');
+        $this->assertCount(3, $navItems);
+        $this->assertSame('/category?cat=freeze-dried-berries', $navItems[1]['href']);
+        $this->assertSame('/category?sub=panchagarh-strawberries', $navItems[2]['href']);
+
+        // 6. Deleting sub-category cleans up its header menu link
+        $this->actingAs($admin)
+            ->delete("/admin/categories/{$sub->id}")
+            ->assertRedirect();
+
+        $navItems = $this->getJson('/api/v1/site-config')->json('data.header.navbar.nav_items');
+        $this->assertFalse(collect($navItems)->contains(
+            fn ($item) => ($item['href'] ?? '') === '/category?sub=panchagarh-strawberries'
+        ));
+    }
 }

@@ -22,6 +22,7 @@
                     <th>Category</th>
                     <th>Level / Parent</th>
                     <th>Products</th>
+                    <th>Header Menu</th>
                     <th>Sort</th>
                     <th>Status</th>
                     <th style="text-align:right;">Actions</th>
@@ -30,7 +31,9 @@
             <tbody>
                 @foreach ($categories as $cat)
                     @php
-                        $catPreviewUrl = rtrim((string) config('drymunch.frontend_url', 'http://localhost:3000'), '/') . '/category?category=' . $cat->slug;
+                        $catPreviewUrl = rtrim((string) config('drymunch.frontend_url', 'http://localhost:3000'), '/')
+                            . ($cat->parent_id ? '/category?sub=' . $cat->slug : '/category?cat=' . $cat->slug);
+                        $inHeaderMenu = in_array($cat->id, $menuCategoryIds ?? [], true);
                     @endphp
                     <tr>
                         <td><input type="checkbox" class="dm-chk" data-bulk-item="categories" value="{{ $cat->id }}" aria-label="Select {{ $cat->name }}"></td>
@@ -58,6 +61,16 @@
                         </td>
                         <td>
                             <span class="badge badge-gray">{{ $cat->parent_id ? $cat->subcategory_products_count : $cat->products_count }} items</span>
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ route('admin.categories.toggle_menu', $cat->id) }}">
+                                @csrf
+                                @if ($inHeaderMenu)
+                                    <button type="submit" class="btn btn-sm" style="background:#EEF5EE;border:1px solid #86C78A;color:#1D4722;" title="Click to remove from header menu">✓ In Menu</button>
+                                @else
+                                    <button type="submit" class="btn btn-outline btn-sm" title="Click to add to header menu">+ Header Menu</button>
+                                @endif
+                            </form>
                         </td>
                         <td>{{ $cat->sort_order }}</td>
                         <td>
@@ -163,6 +176,20 @@
                     <input type="text" name="seo_description">
                 </div>
             </div>
+            <div class="form-row" style="align-items:center;background:#FAF9F5;border:1px solid #E5E0D5;border-radius:10px;padding:10px 12px;margin-bottom:14px;">
+                <div>
+                    <label class="dm-toggle">
+                        <input type="hidden" name="add_to_menu" value="0">
+                        <input type="checkbox" name="add_to_menu" value="1">
+                        <span class="dm-toggle-track"></span>
+                        <span>Assign to Header Menu Bar</span>
+                    </label>
+                </div>
+                <div>
+                    <label class="field">Header Menu Label (optional)</label>
+                    <input type="text" name="menu_label" placeholder="Defaults to category name">
+                </div>
+            </div>
             <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Save Category</button>
         </form>
     </div>
@@ -235,6 +262,20 @@
                     <div>
                         <label class="field">SEO Description</label>
                         <input type="text" name="seo_description" value="{{ $cat->seo_description }}">
+                    </div>
+                </div>
+                <div class="form-row" style="align-items:center;background:#FAF9F5;border:1px solid #E5E0D5;border-radius:10px;padding:10px 12px;margin-bottom:14px;">
+                    <div>
+                        <label class="dm-toggle">
+                            <input type="hidden" name="add_to_menu" value="0">
+                            <input type="checkbox" name="add_to_menu" value="1" @checked(in_array($cat->id, $menuCategoryIds ?? [], true))>
+                            <span class="dm-toggle-track"></span>
+                            <span>Show in Header Menu Bar</span>
+                        </label>
+                    </div>
+                    <div>
+                        <label class="field">Header Menu Label (optional)</label>
+                        <input type="text" name="menu_label" value="{{ $menuLabelsByCategoryId[$cat->id] ?? '' }}" placeholder="Defaults to category name">
                     </div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Update Category</button>
