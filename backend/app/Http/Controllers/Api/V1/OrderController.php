@@ -36,7 +36,17 @@ class OrderController extends Controller
             return response()->json(['message' => 'Invalid Idempotency-Key header.'], 422);
         }
 
-        $otpRequired = $settings->isOtpVerificationEnabled();
+        $smsPublic = $settings->getResolvedSmsPublic();
+        $enabledChannels = array_values(array_filter([
+            !empty($smsPublic['otp_enabled']) ? 'sms' : null,
+            !empty($smsPublic['whatsapp_enabled']) ? 'whatsapp' : null,
+        ]));
+        $otpRequired = !empty($enabledChannels);
+        $channelLabel = count($enabledChannels) === 2
+            ? 'SMS or WhatsApp'
+            : (count($enabledChannels) === 1
+                ? ($enabledChannels[0] === 'sms' ? 'SMS' : 'WhatsApp')
+                : 'SMS or WhatsApp');
 
         $validated = $request->validate([
             'customer.first_name' => ['required', 'string', 'min:1', 'max:80'],
@@ -60,7 +70,7 @@ class OrderController extends Controller
             'items.*.weight' => ['required_with:items', 'string', 'max:30'],
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1', 'max:50'],
         ], [
-            'otp_verification_token.required' => 'Please verify your mobile number via SMS or WhatsApp OTP before placing your order.',
+            'otp_verification_token.required' => "Please verify your mobile number via {$channelLabel} OTP before placing your order.",
         ]);
 
         $normalizedPhone = PhoneNormalizer::normalize($validated['customer']['phone']);
@@ -121,6 +131,8 @@ class OrderController extends Controller
             $normalizedPhone,
             $otpToken,
             $otpRequired,
+            $enabledChannels,
+            $channelLabel,
             $user,
             $sessionToken,
             $idempotencyKey
@@ -131,7 +143,7 @@ class OrderController extends Controller
             if ($otpRequired) {
                 $otpRecord = OtpVerification::where('verification_token', $otpToken)
                     ->where('phone', $normalizedPhone)
-                    ->whereIn('channel', ['sms', 'whatsapp'])
+                    ->whereIn('channel', $enabledChannels)
                     ->whereNotNull('verified_at')
                     ->whereNull('consumed_at')
                     ->where('verified_at', '>=', now()->subMinutes(30))
@@ -140,7 +152,7 @@ class OrderController extends Controller
 
                 if (!$otpRecord) {
                     return [
-                        'error' => 'Invalid or expired OTP verification. Please verify your mobile number via SMS or WhatsApp OTP again.',
+                        'error' => "Invalid or expired OTP verification. Please verify your mobile number via {$channelLabel} OTP again.",
                         'field' => 'otp_verification_token',
                         'status' => 422,
                     ];

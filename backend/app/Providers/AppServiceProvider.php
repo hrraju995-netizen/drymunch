@@ -9,7 +9,7 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public const RELEASE_STAMP = '2026-12-19-cms-otp-v2';
+    public const RELEASE_STAMP = '2026-12-20-otp-optional-v3';
 
     /**
      * Register any application services.
