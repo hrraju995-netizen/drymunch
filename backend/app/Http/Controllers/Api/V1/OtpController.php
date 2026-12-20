@@ -25,6 +25,12 @@ class OtpController extends Controller
         $smsEnabled = (bool) ($smsPublic['otp_enabled'] ?? true);
         $whatsappEnabled = (bool) ($smsPublic['whatsapp_enabled'] ?? false);
 
+        if (!$smsEnabled && !$whatsappEnabled) {
+            return response()->json([
+                'message' => 'OTP verification is currently disabled.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:25'],
             'channel' => ['nullable', 'in:sms,whatsapp,SMS,WhatsApp'],
@@ -112,8 +118,13 @@ class OtpController extends Controller
         return response()->json($payload);
     }
 
-    public function verify(Request $request): JsonResponse
+    public function verify(Request $request, SiteSettingService $settings): JsonResponse
     {
+        if (!$settings->isOtpVerificationEnabled()) {
+            return response()->json([
+                'message' => 'OTP verification is currently disabled.',
+            ], 422);
+        }
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:25'],
             'code' => ['required', 'string', 'min:4', 'max:8'],

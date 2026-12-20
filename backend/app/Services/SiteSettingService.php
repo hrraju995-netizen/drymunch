@@ -866,8 +866,8 @@ class SiteSettingService
     }
 
     /**
-     * Resolve public SMS/WhatsApp OTP availability, guaranteeing at least one
-     * channel remains enabled even if a legacy DB row disabled both.
+     * Resolve public SMS/WhatsApp OTP availability.
+     * Disabling both channels turns off checkout OTP verification completely.
      */
     public function getResolvedSmsPublic(): array
     {
@@ -875,22 +875,17 @@ class SiteSettingService
         $smsEnabled = (bool) ($raw['otp_enabled'] ?? true);
         $whatsappEnabled = (bool) ($raw['whatsapp_enabled'] ?? true);
 
-        if (!$smsEnabled && !$whatsappEnabled) {
-            $gateway = $this->getSecret('sms.gateway');
-            $waToken = trim((string) (($gateway['whatsapp_token'] ?? '') ?: config('drymunch.sms.whatsapp_cloud_token', '')));
-            $waPhoneId = trim((string) (($gateway['whatsapp_phone_number_id'] ?? '') ?: config('drymunch.sms.whatsapp_phone_number_id', '')));
-
-            if ($waToken !== '' && $waPhoneId !== '' && ($gateway['provider'] ?? '') === 'whatsapp_cloud') {
-                $whatsappEnabled = true;
-            } else {
-                $smsEnabled = true;
-            }
-        }
-
         return [
             'otp_enabled' => $smsEnabled,
             'whatsapp_enabled' => $whatsappEnabled,
         ];
+    }
+
+    public function isOtpVerificationEnabled(): bool
+    {
+        $sms = $this->getResolvedSmsPublic();
+
+        return (bool) ($sms['otp_enabled'] ?? false) || (bool) ($sms['whatsapp_enabled'] ?? false);
     }
 
     public function getMerged(string $key): array

@@ -36,6 +36,8 @@ class OrderController extends Controller
             return response()->json(['message' => 'Invalid Idempotency-Key header.'], 422);
         }
 
+        $otpRequired = $settings->isOtpVerificationEnabled();
+
         $validated = $request->validate([
             'customer.first_name' => ['required', 'string', 'min:1', 'max:80'],
             'customer.last_name' => ['nullable', 'string', 'max:80'],
@@ -50,7 +52,9 @@ class OrderController extends Controller
             'payment_method' => ['required', 'in:cod,bkash,nagad,card'],
             'rider_note' => ['nullable', 'string', 'max:500'],
             'voucher_code' => ['nullable', 'string', 'max:50'],
-            'otp_verification_token' => ['required', 'string', 'max:100'],
+            'otp_verification_token' => $otpRequired
+                ? ['required', 'string', 'max:100']
+                : ['nullable', 'string', 'max:100'],
             'items' => ['nullable', 'array', 'min:1'],
             'items.*.product_slug' => ['required_with:items', 'string', 'max:120'],
             'items.*.weight' => ['required_with:items', 'string', 'max:30'],
@@ -116,28 +120,34 @@ class OrderController extends Controller
             $validated,
             $normalizedPhone,
             $otpToken,
+            $otpRequired,
             $user,
             $sessionToken,
             $idempotencyKey
         ) {
-            $otpRecord = OtpVerification::where('verification_token', $otpToken)
-                ->where('phone', $normalizedPhone)
-                ->whereIn('channel', ['sms', 'whatsapp'])
-                ->whereNotNull('verified_at')
-                ->whereNull('consumed_at')
-                ->where('verified_at', '>=', now()->subMinutes(30))
-                ->lockForUpdate()
-                ->first();
+            $otpRecord = null;
+            $phoneVerifiedAt = null;
 
-            if (!$otpRecord) {
-                return [
-                    'error' => 'Invalid or expired OTP verification. Please verify your mobile number via SMS or WhatsApp OTP again.',
-                    'field' => 'otp_verification_token',
-                    'status' => 422,
-                ];
+            if ($otpRequired) {
+                $otpRecord = OtpVerification::where('verification_token', $otpToken)
+                    ->where('phone', $normalizedPhone)
+                    ->whereIn('channel', ['sms', 'whatsapp'])
+                    ->whereNotNull('verified_at')
+                    ->whereNull('consumed_at')
+                    ->where('verified_at', '>=', now()->subMinutes(30))
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$otpRecord) {
+                    return [
+                        'error' => 'Invalid or expired OTP verification. Please verify your mobile number via SMS or WhatsApp OTP again.',
+                        'field' => 'otp_verification_token',
+                        'status' => 422,
+                    ];
+                }
+
+                $phoneVerifiedAt = $otpRecord->verified_at;
             }
-
-            $phoneVerifiedAt = $otpRecord->verified_at;
 
             $serverCart = null;
             if ($user) {

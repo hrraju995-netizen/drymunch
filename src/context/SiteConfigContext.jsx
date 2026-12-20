@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
 
 const ALLOWED_FONTS = new Set([
@@ -279,6 +279,7 @@ function mergeSiteConfig(prev, incoming) {
 const SiteConfigContext = createContext({
   config: DEFAULT_SITE_CONFIG,
   loaded: false,
+  refreshConfig: async () => {},
 });
 
 export function SiteConfigProvider({ children, initialConfig = null }) {
@@ -287,9 +288,21 @@ export function SiteConfigProvider({ children, initialConfig = null }) {
   );
   const [loaded, setLoaded] = useState(Boolean(initialConfig));
 
+  const refreshConfig = useCallback(async () => {
+    try {
+      const res = await apiFetch("/site-config", { cache: "no-store" });
+      if (!res?.data) return;
+      setConfig((prev) => mergeSiteConfig(prev, res.data));
+    } catch {
+      // keep existing config on transient network errors
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
-    apiFetch("/site-config")
+    apiFetch("/site-config", { cache: "no-store" })
       .then((res) => {
         if (!active || !res?.data) return;
         setConfig((prev) => mergeSiteConfig(prev, res.data));
@@ -386,7 +399,7 @@ export function SiteConfigProvider({ children, initialConfig = null }) {
   }, [loaded, config?.header?.navbar?.favicon_url]);
 
   return (
-    <SiteConfigContext.Provider value={{ config, loaded }}>
+    <SiteConfigContext.Provider value={{ config, loaded, refreshConfig }}>
       {children}
     </SiteConfigContext.Provider>
   );

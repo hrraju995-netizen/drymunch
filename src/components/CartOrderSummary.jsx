@@ -15,6 +15,9 @@ const CartOrderSummary = ({
 }) => {
   const { config } = useSiteConfig();
   const cartCfg = config?.pages?.cart || {};
+  const isOtpEnabled =
+    config?.sms?.otp_enabled !== false ||
+    Boolean(config?.sms?.whatsapp_enabled);
   const netSubtotal = Math.max(0, subtotal - discountAmount);
   const estimatedTotal = netSubtotal + Number(taxAmount || 0);
 
@@ -125,7 +128,9 @@ const CartOrderSummary = ({
             🚚 Dhaka (৳{dhakaFee}) &amp; Nationwide (৳{outsideFee}) courier options selected at
             checkout
           </p>
-          <p>{cartCfg.otp_note || "Instant OTP confirmation • No mandatory registration"}</p>
+          {isOtpEnabled && (
+            <p>{cartCfg.otp_note || "Instant OTP confirmation • No mandatory registration"}</p>
+          )}
         </div>
       </div>
 

@@ -39,13 +39,13 @@ const CheckoutCustomerSection = ({
     smsOtpEnabled ? "SMS" : null,
     whatsappOtpEnabled ? "WhatsApp" : null,
   ].filter(Boolean);
-  const activeChannels =
-    availableChannels.length > 0 ? availableChannels : ["SMS"];
+  const isOtpEnabled = availableChannels.length > 0;
+  const activeChannels = availableChannels;
 
   const [channel, setChannel] = useState("SMS");
   const effectiveChannel = activeChannels.includes(channel)
     ? channel
-    : activeChannels[0];
+    : activeChannels[0] || "SMS";
   const isVerified = Boolean(isOtpVerified);
   const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
   const [mobileOtp, setMobileOtp] = useState("");
@@ -152,6 +152,7 @@ const CheckoutCustomerSection = ({
   };
 
   const handleSendOtp = async (overrideChannel = null) => {
+    if (!isOtpEnabled) return;
     const normalizedPhone = normalizeBdPhone(customer.phone);
     if (!isValidBdMobile(normalizedPhone)) {
       toast.error(
@@ -187,6 +188,7 @@ const CheckoutCustomerSection = ({
   };
 
   const handleVerifyOtp = async () => {
+    if (!isOtpEnabled) return;
     const code = (mobileOtp.trim() || otpDigits.join("")).trim();
     if (code.length < 4) {
       toast.error("Please enter the 6-digit verification code.");
@@ -286,15 +288,16 @@ const CheckoutCustomerSection = ({
         </div>
       </div>
 
-      {/* Phone Notification & OTP Box */}
-      <div
-        id="checkout-otp-section"
-        className={`rounded-2xl border p-3.5 sm:p-4 mb-4 transition-colors ${
-          otpErrorHighlight && !isVerified
-            ? "border-[#DC2626] ring-2 ring-[#FEE2E2] bg-[#FFFDFD]"
-            : "bg-[#FAF9F5] border-[#ECE8DF]"
-        }`}
-      >
+      {/* Mobile Number (plain when OTP disabled) OR Phone Notification & OTP Box */}
+      {isOtpEnabled ? (
+        <div
+          id="checkout-otp-section"
+          className={`rounded-2xl border p-3.5 sm:p-4 mb-4 transition-colors ${
+            otpErrorHighlight && !isVerified
+              ? "border-[#DC2626] ring-2 ring-[#FEE2E2] bg-[#FFFDFD]"
+              : "bg-[#FAF9F5] border-[#ECE8DF]"
+          }`}
+        >
         <div className="flex items-start lg:items-center justify-between gap-2 mb-3">
           <div className="flex items-start lg:items-center gap-2">
             <span className="text-[#1D4722] lg:text-[#8B5E2B] text-xs mt-0.5 lg:mt-0">
@@ -529,7 +532,36 @@ const CheckoutCustomerSection = ({
             </p>
           </>
         )}
-      </div>
+        </div>
+      ) : (
+        <div className="mb-4">
+          <label
+            htmlFor="checkout-phone"
+            className="block text-[10.5px] font-bold text-[#1A1D19] mb-1.5"
+          >
+            Mobile Number{" "}
+            <span className="lg:hidden text-[#6A6F68] font-normal">*</span>
+            <span className="hidden lg:inline text-[#B91C1C]">*</span>
+          </label>
+          <div className="flex items-center rounded-xl bg-[#FAF9F5] border border-[#EAE6DC] focus-within:border-[#122911] focus-within:bg-white px-3.5 h-10 transition-colors">
+            <span className="text-[11px] font-bold text-[#122911] pr-2.5 mr-2.5 border-r border-[#EAE6DC] shrink-0">
+              <span className="hidden lg:inline">🇧🇩 </span>+880
+            </span>
+            <input
+              id="checkout-phone"
+              type="tel"
+              value={customer.phone}
+              onChange={(e) => handleFieldChange("phone", e.target.value)}
+              placeholder="1712345678"
+              className="w-full text-xs font-medium text-[#122911] placeholder-[#9BA098] bg-transparent focus:outline-none"
+              required
+            />
+          </div>
+          <p className="text-[9.5px] text-[#7A7E78] mt-1.5">
+            {checkoutCfg.otp_box_subtitle || "Our dispatch rider contacts this number right before arrival."}
+          </p>
+        </div>
+      )}
 
       {/* Email Address */}
       <div>

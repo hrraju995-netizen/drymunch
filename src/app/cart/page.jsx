@@ -32,6 +32,9 @@ const CartPage = () => {
   } = useCart();
   const { config } = useSiteConfig();
   const cartCfg = config?.pages?.cart || {};
+  const isOtpEnabled =
+    config?.sms?.otp_enabled !== false ||
+    Boolean(config?.sms?.whatsapp_enabled);
   const shippingCfg = config?.shipping || {};
   const dhakaFee = Number(shippingCfg.dhaka_fee ?? 80);
   const outsideFee = Number(shippingCfg.outside_fee ?? 120);
@@ -173,7 +176,7 @@ const CartPage = () => {
           </div>
           <p className="text-[8.5px] text-[#7A7E78] text-center mt-1.5 truncate">
             Dhaka (৳{dhakaFee}) &amp; Nationwide (৳{outsideFee}) courier options selected at
-            checkout • Instant OTP confirmation
+            checkout{isOtpEnabled ? " • Instant OTP confirmation" : ""}
           </p>
         </div>
       )}

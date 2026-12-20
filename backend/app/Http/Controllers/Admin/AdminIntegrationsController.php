@@ -159,15 +159,12 @@ class AdminIntegrationsController extends Controller
 
     public function saveSmsGateway(Request $request): RedirectResponse
     {
-        if (!$request->boolean('otp_enabled') && !$request->boolean('whatsapp_enabled')) {
-            return back()->withErrors([
-                'otp_enabled' => 'At least one OTP channel (SMS or WhatsApp) must remain enabled because OTP verification is required to place orders.',
-            ]);
-        }
+        $smsEnabled = $request->boolean('otp_enabled');
+        $whatsappEnabled = $request->boolean('whatsapp_enabled');
 
         $this->settings->set('sms.public', [
-            'otp_enabled' => $request->boolean('otp_enabled'),
-            'whatsapp_enabled' => $request->boolean('whatsapp_enabled'),
+            'otp_enabled' => $smsEnabled,
+            'whatsapp_enabled' => $whatsappEnabled,
         ], 'sms', false, true);
 
         $validated = $request->validate([
@@ -203,7 +200,11 @@ class AdminIntegrationsController extends Controller
             ['api_token', 'whatsapp_token']
         );
 
-        return back()->with('success', 'SMS & WhatsApp OTP settings saved.');
+        $message = (!$smsEnabled && !$whatsappEnabled)
+            ? 'SMS & WhatsApp OTP settings saved. Checkout OTP verification is now disabled.'
+            : 'SMS & WhatsApp OTP settings saved.';
+
+        return back()->with('success', $message);
     }
 
     public function testSmsGateway(Request $request, SmsService $sms): RedirectResponse

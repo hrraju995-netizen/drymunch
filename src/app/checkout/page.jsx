@@ -36,8 +36,18 @@ const getEnabledPaymentMethods = (config, deliveryZone) => {
 
 const CheckoutPage = () => {
   const { user } = useAuth();
-  const { config } = useSiteConfig();
+  const { config, refreshConfig } = useSiteConfig();
   const checkoutCfg = config?.pages?.checkout || {};
+  const smsCfg = config?.sms || {};
+  const smsOtpEnabled = smsCfg.otp_enabled !== false;
+  const whatsappOtpEnabled = Boolean(smsCfg.whatsapp_enabled);
+  const isOtpRequired = smsOtpEnabled || whatsappOtpEnabled;
+  const requiredChannelLabel =
+    smsOtpEnabled && whatsappOtpEnabled
+      ? "SMS or WhatsApp"
+      : smsOtpEnabled
+      ? "SMS"
+      : "WhatsApp";
   const {
     items,
     removeItem,
@@ -133,6 +143,10 @@ const CheckoutPage = () => {
       Math.max(0, itemsSubtotal - Number(discountAmount || 0)) + resolvedTax + shippingCost;
 
   useEffect(() => {
+    refreshConfig?.();
+  }, [refreshConfig]);
+
+  useEffect(() => {
     if (!hasItems || trackedBeginRef.current) return;
     trackedBeginRef.current = true;
     trackEcommerceEvent("begin_checkout", {
@@ -171,9 +185,9 @@ const CheckoutPage = () => {
       return;
     }
 
-    if (!activeOtpToken) {
+    if (isOtpRequired && !activeOtpToken) {
       setOtpErrorHighlight(true);
-      toast.error("Please verify your mobile number via SMS or WhatsApp OTP before placing your order.");
+      toast.error(`Please verify your mobile number via ${requiredChannelLabel} OTP before placing your order.`);
       if (typeof document !== "undefined") {
         document.getElementById("checkout-otp-section")?.scrollIntoView({
           behavior: "smooth",
@@ -229,7 +243,9 @@ const CheckoutPage = () => {
           payment_method: effectivePaymentMethod,
           rider_note: riderNote.trim() || null,
           voucher_code: voucherCode || null,
-          otp_verification_token: activeOtpToken,
+          ...(isOtpRequired && activeOtpToken
+            ? { otp_verification_token: activeOtpToken }
+            : {}),
           items: items.map((item) => ({
             product_slug: item.slug || item.id,
             weight: item.weight || "250g",
@@ -409,6 +425,7 @@ const CheckoutPage = () => {
               onPlaceOrder={handlePlaceOrder}
               isSubmitting={isSubmitting}
               isOtpVerified={isOtpVerified}
+              isOtpRequired={isOtpRequired}
             />
           </div>
 
@@ -451,7 +468,7 @@ const CheckoutPage = () => {
       >
         <div
           className={`flex items-start gap-2 text-[10px] font-semibold mb-1.5 leading-snug ${
-            hasItems
+            hasItems && isOtpRequired
               ? isOtpVerified
                 ? "text-[#1D4722]"
                 : "text-[#8A5A14]"
@@ -459,13 +476,13 @@ const CheckoutPage = () => {
           }`}
         >
           <span className="text-xs shrink-0 mt-0.5">
-            {hasItems ? (isOtpVerified ? "✓" : "🔒") : "✺"}
+            {hasItems && isOtpRequired ? (isOtpVerified ? "✓" : "🔒") : "✺"}
           </span>
           <span>
-            {hasItems
+            {hasItems && isOtpRequired
               ? isOtpVerified
                 ? "Mobile number verified via OTP — ready to place order"
-                : "Verify mobile number via SMS or WhatsApp OTP above to place order"
+                : `Verify mobile number via ${requiredChannelLabel} OTP above to place order`
               : "100% Money-Back Freshness Guarantee if moisture seal is breached"}
           </span>
         </div>

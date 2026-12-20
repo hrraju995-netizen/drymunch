@@ -30,10 +30,24 @@ const CheckoutOrderSummary = ({
   onPlaceOrder,
   isSubmitting = false,
   isOtpVerified = false,
+  isOtpRequired,
 }) => {
   const [isMobileExpanded, setIsMobileExpanded] = useState(true);
   const { config } = useSiteConfig();
   const checkoutCfg = config?.pages?.checkout || {};
+  const smsCfg = config?.sms || {};
+  const smsOtpEnabled = smsCfg.otp_enabled !== false;
+  const whatsappOtpEnabled = Boolean(smsCfg.whatsapp_enabled);
+  const resolvedOtpRequired =
+    typeof isOtpRequired === "boolean"
+      ? isOtpRequired
+      : smsOtpEnabled || whatsappOtpEnabled;
+  const requiredChannelLabel =
+    smsOtpEnabled && whatsappOtpEnabled
+      ? "SMS or WhatsApp"
+      : smsOtpEnabled
+      ? "SMS"
+      : "WhatsApp";
 
   const hotlinePhone = config?.header?.topbar?.hotline_phone || "+880 1711-254867";
   const hotlineDigits = hotlinePhone.replace(/[^\d+]/g, "");
@@ -401,7 +415,7 @@ const CheckoutOrderSummary = ({
         </div>
 
         {/* OTP Verification Status Notice */}
-        {hasItems && (
+        {hasItems && resolvedOtpRequired && (
           <div
             className={`mb-2.5 rounded-xl px-3 py-2 text-[10px] font-bold flex items-center gap-2 border ${
               isOtpVerified
@@ -413,7 +427,7 @@ const CheckoutOrderSummary = ({
             <span>
               {isOtpVerified
                 ? "Mobile number OTP verified — ready to confirm order"
-                : "SMS or WhatsApp OTP verification required before placing order"}
+                : `${requiredChannelLabel} OTP verification required before placing order`}
             </span>
           </div>
         )}

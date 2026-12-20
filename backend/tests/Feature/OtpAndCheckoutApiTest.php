@@ -252,7 +252,7 @@ class OtpAndCheckoutApiTest extends TestCase
             ->assertJsonPath('order.order_status', 'confirmed');
     }
 
-    public function test_sms_and_whatsapp_channel_toggles_are_enforced_independently_and_cannot_both_be_disabled(): void
+    public function test_sms_and_whatsapp_channel_toggles_work_independently_and_disabling_both_disables_otp_system(): void
     {
         $settings = app(SiteSettingService::class);
 
@@ -290,7 +290,7 @@ class OtpAndCheckoutApiTest extends TestCase
         ])->assertStatus(200)
             ->assertJsonPath('channel', 'sms');
 
-        // Admin cannot disable both channels
+        // Admin disables BOTH channels — entire OTP system turns off
         $admin = User::where('role', 'admin')->firstOrFail();
         $this->actingAs($admin)
             ->post('/admin/integrations/sms', [
@@ -299,9 +299,75 @@ class OtpAndCheckoutApiTest extends TestCase
                 'provider' => 'log',
             ])
             ->assertRedirect()
-            ->assertSessionHasErrors('otp_enabled');
+            ->assertSessionHasNoErrors();
 
         $resolved = $settings->getResolvedSmsPublic();
-        $this->assertTrue($resolved['otp_enabled'] || $resolved['whatsapp_enabled']);
+        $this->assertFalse($resolved['otp_enabled']);
+        $this->assertFalse($resolved['whatsapp_enabled']);
+        $this->assertFalse($settings->isOtpVerificationEnabled());
+
+        $this->getJson('/api/v1/site-config')
+            ->assertStatus(200)
+            ->assertJsonPath('data.sms.otp_enabled', false)
+            ->assertJsonPath('data.sms.whatsapp_enabled', false);
+
+        // OTP endpoints return 422 when both channels are disabled
+        $this->postJson('/api/v1/otp/send', [
+            'phone' => '01712345603',
+            'channel' => 'sms',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/otp/send', [
+            'phone' => '01712345603',
+            'channel' => 'whatsapp',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/otp/verify', [
+            'phone' => '01712345603',
+            'code' => '123456',
+        ])->assertStatus(422);
+
+        // Placing an order without an OTP token succeeds
+        $orderPayload = [
+            'customer' => [
+                'first_name' => 'Tanvir',
+                'last_name' => 'Ahmed',
+                'phone' => '01712345603',
+            ],
+            'address' => [
+                'street' => 'Road 7, Banani',
+                'district' => 'Dhaka (ঢাকা)',
+                'thana' => 'Banani',
+                'post_code' => '1213',
+            ],
+            'delivery_zone' => 'dhaka',
+            'payment_method' => 'cod',
+            'items' => [
+                [
+                    'product_slug' => 'rajshahi-amrapali-mango',
+                    'weight' => '250g',
+                    'quantity' => 1,
+                ],
+            ],
+        ];
+
+        $this->postJson('/api/v1/orders', $orderPayload)
+            ->assertStatus(201)
+            ->assertJsonPath('order.phone_verified', false)
+            ->assertJsonPath('order.order_status', 'pending');
+
+        // Re-enabling either channel via admin re-enforces OTP on order placement
+        $this->actingAs($admin)
+            ->post('/admin/integrations/sms', [
+                'otp_enabled' => '1',
+                'whatsapp_enabled' => '0',
+                'provider' => 'log',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->postJson('/api/v1/orders', $orderPayload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['otp_verification_token']);
     }
 }
