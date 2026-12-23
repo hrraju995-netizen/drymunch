@@ -14,6 +14,38 @@
     $legalLinks = $footer['legal_links'] ?? [];
     $logoUrl = $navbar['logo_url'] ?? '';
     $faviconUrl = $navbar['favicon_url'] ?? '';
+    $menuCatalog = [
+        'categories' => $categories->map(fn ($cat) => [
+            'id' => $cat->id,
+            'name' => $cat->name,
+            'slug' => $cat->slug,
+            'href' => '/category?cat=' . $cat->slug,
+            'children' => $cat->children->map(fn ($sub) => [
+                'id' => $sub->id,
+                'name' => $sub->name,
+                'slug' => $sub->slug,
+                'href' => '/category?sub=' . $sub->slug,
+            ])->values()->all(),
+        ])->values()->all(),
+        'subcategories' => $subcategories->map(fn ($sub) => [
+            'id' => $sub->id,
+            'name' => $sub->name,
+            'slug' => $sub->slug,
+            'parentName' => $sub->parent?->name ?? '',
+            'href' => '/category?sub=' . $sub->slug,
+        ])->values()->all(),
+        'pages' => $cmsPages->map(fn ($p) => [
+            'label' => \Illuminate\Support\Str::limit($p->title, 26, ''),
+            'title' => $p->title,
+            'href' => '/' . $p->slug,
+        ])->values()->all(),
+        'shortcuts' => [
+            ['label' => 'Home', 'href' => '/'],
+            ['label' => 'Shop Superfoods', 'href' => '/category'],
+            ['label' => 'Track Order', 'href' => '/help-orders'],
+        ],
+        'manageCategoriesUrl' => route('admin.categories'),
+    ];
 @endphp
 
 <form method="POST" action="{{ route('admin.appearance.header_footer.save') }}" enctype="multipart/form-data">
@@ -183,9 +215,10 @@
                                     </div>
                                     <input type="text" data-role="nav-label" name="nav_items[{{ $i }}][label]" value="{{ $item['label'] ?? '' }}" placeholder="Menu Label" oninput="refreshMenuTargetsAndPreview()">
                                     <input type="text" data-role="nav-href" name="nav_items[{{ $i }}][href]" value="{{ $item['href'] ?? '' }}" placeholder="/path or #" oninput="refreshMenuTargetsAndPreview()">
-                                    <button type="button" class="btn btn-outline btn-sm" onclick="addSubmenuItem(this, '', '')" title="Add dropdown submenu item">+ Submenu</button>
+                                    <button type="button" data-role="submenu-toggle-btn" class="btn btn-outline btn-sm" onclick="toggleSubmenuPicker(this)" title="Pick dropdown submenu items in 1 click">{{ count($itemChildren) > 0 ? '+ Submenu (' . count($itemChildren) . ')' : '+ Submenu' }}</button>
                                     <button type="button" class="btn btn-danger btn-sm" onclick="removeMenuRow(this)" title="Remove menu item">✕</button>
                                 </div>
+                                <div class="submenu-picker" style="display:none;margin-top:8px;padding:10px 12px;border:1px solid #EFE2CE;border-radius:10px;background:#FDF8EE;"></div>
                                 <div class="submenu-list" style="margin-top:8px;margin-left:24px;padding-left:12px;border-left:3px solid #E5A93D;display:{{ !empty($itemChildren) ? 'flex' : 'none' }};flex-direction:column;gap:6px;">
                                     @foreach ($itemChildren as $j => $child)
                                         <div class="submenu-item-row" style="display:grid;grid-template-columns:auto auto 1fr 1fr auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid #EFE2CE;border-radius:9px;background:#FFF;">
@@ -454,8 +487,264 @@
 
 @push('scripts')
 <script>
+const menuCatalog = @json($menuCatalog);
+
 function escapeMenuAttr(v) {
     return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+function escapeMenuHtml(v) {
+    return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function detectParentCategory(parentRow) {
+    if (!parentRow || !Array.isArray(menuCatalog?.categories)) return null;
+    const rawHref = (parentRow.querySelector('input[data-role="nav-href"]')?.value || '').trim();
+    const rawLabel = (parentRow.querySelector('input[data-role="nav-label"]')?.value || '').trim().toLowerCase();
+
+    if (rawHref.startsWith('/category')) {
+        const qIdx = rawHref.indexOf('?');
+        if (qIdx >= 0) {
+            const params = new URLSearchParams(rawHref.slice(qIdx + 1));
+            const catSlug = (params.get('cat') || params.get('category') || '').trim().toLowerCase();
+            if (catSlug) {
+                const bySlug = menuCatalog.categories.find((c) => String(c.slug).toLowerCase() === catSlug);
+                if (bySlug) return bySlug;
+            }
+        }
+    }
+
+    if (rawLabel) {
+        const byName = menuCatalog.categories.find((c) => String(c.name).trim().toLowerCase() === rawLabel);
+        if (byName) return byName;
+    }
+
+    return null;
+}
+
+function getRowChildHrefs(parentRow) {
+    const map = new Map();
+    if (!parentRow) return map;
+    parentRow.querySelectorAll('.submenu-item-row').forEach((r) => {
+        const href = (r.querySelector('input[data-role="sub-href"]')?.value || '').trim();
+        if (href) map.set(href, r);
+    });
+    return map;
+}
+
+function makePickerPill(label, href, isAdded, parentRow, extraSub = '') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = isAdded
+        ? 'display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #122911;background:#122911;color:#FFF;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.12s;'
+        : 'display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:1px solid #DDD5C5;background:#FFF;color:#122911;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.12s;';
+    btn.innerHTML = `${isAdded ? '✓' : '+'} ${escapeMenuHtml(label)}${extraSub ? ` <small style="opacity:0.7;font-weight:500;">${escapeMenuHtml(extraSub)}</small>` : ''}`;
+    btn.title = isAdded ? 'Already added — click to remove from submenu' : `Click to add "${label}" (${href})`;
+    btn.addEventListener('click', () => {
+        toggleChildItemOnParent(parentRow, label, href);
+    });
+    return btn;
+}
+
+function toggleChildItemOnParent(parentRow, label, href) {
+    if (!parentRow) return;
+    const targetHref = String(href ?? '').trim();
+    const existingMap = getRowChildHrefs(parentRow);
+    if (targetHref && existingMap.has(targetHref)) {
+        const existingRow = existingMap.get(targetHref);
+        const subList = existingRow.closest('.submenu-list');
+        existingRow.remove();
+        if (subList && subList.querySelectorAll('.submenu-item-row').length === 0) {
+            subList.style.display = 'none';
+        }
+        reindexMenuInputs();
+        refreshMenuTargetsAndPreview();
+        return;
+    }
+    appendChildToParentRow(parentRow, label, href, false);
+}
+
+function addAllChildrenToParent(parentRow, catId) {
+    const cat = (menuCatalog?.categories || []).find((c) => Number(c.id) === Number(catId));
+    if (!cat || !Array.isArray(cat.children)) return;
+    const existingMap = getRowChildHrefs(parentRow);
+    cat.children.forEach((sub) => {
+        if (!existingMap.has(sub.href)) {
+            appendChildToParentRow(parentRow, sub.name, sub.href, false);
+        }
+    });
+    renderSubmenuPicker(parentRow);
+}
+
+function buildPickerSection(title, items, existingMap, parentRow, subKey = '') {
+    const wrap = document.createElement('div');
+    wrap.style.marginTop = '8px';
+    const lbl = document.createElement('div');
+    lbl.style.cssText = 'font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#646B61;margin-bottom:5px;';
+    lbl.textContent = title;
+    wrap.appendChild(lbl);
+
+    const pillRow = document.createElement('div');
+    pillRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+    items.forEach((it) => {
+        const displayLabel = it.name || it.label || '';
+        const extra = subKey && it[subKey] ? `(${it[subKey]})` : '';
+        pillRow.appendChild(makePickerPill(displayLabel, it.href, existingMap.has(it.href), parentRow, extra));
+    });
+    wrap.appendChild(pillRow);
+    return wrap;
+}
+
+function renderSubmenuPicker(parentRow) {
+    const picker = parentRow?.querySelector('.submenu-picker');
+    if (!picker) return;
+    const keepMoreOpen = Boolean(picker.querySelector('details[data-picker-more]')?.open);
+
+    picker.innerHTML = '';
+    const existingMap = getRowChildHrefs(parentRow);
+    const matchedCat = detectParentCategory(parentRow);
+    const hasMatchedChildren = Boolean(matchedCat && Array.isArray(matchedCat.children) && matchedCat.children.length > 0);
+
+    // Header
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;';
+
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font-size:12.5px;font-weight:800;color:#122911;';
+    if (matchedCat) {
+        titleEl.textContent = `Child Sub-Categories of "${matchedCat.name}"`;
+    } else {
+        titleEl.textContent = 'Click any item below to add/remove as dropdown submenu';
+    }
+    head.appendChild(titleEl);
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;';
+
+    if (hasMatchedChildren && matchedCat.children.length >= 2) {
+        const addAllBtn = document.createElement('button');
+        addAllBtn.type = 'button';
+        addAllBtn.className = 'btn btn-amber btn-sm';
+        addAllBtn.textContent = '+ Add All Children';
+        addAllBtn.addEventListener('click', () => addAllChildrenToParent(parentRow, matchedCat.id));
+        actions.appendChild(addAllBtn);
+    }
+
+    const customBtn = document.createElement('button');
+    customBtn.type = 'button';
+    customBtn.className = 'btn btn-outline btn-sm';
+    customBtn.textContent = '+ Blank Custom Link';
+    customBtn.addEventListener('click', () => appendChildToParentRow(parentRow, '', '', true));
+    actions.appendChild(customBtn);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-outline btn-sm';
+    closeBtn.style.padding = '4px 8px';
+    closeBtn.textContent = 'Close ✕';
+    closeBtn.addEventListener('click', () => {
+        picker.style.display = 'none';
+    });
+    actions.appendChild(closeBtn);
+
+    head.appendChild(actions);
+    picker.appendChild(head);
+
+    // Section A: Smart parent-category children
+    if (matchedCat) {
+        if (hasMatchedChildren) {
+            const subPillRow = document.createElement('div');
+            subPillRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;';
+            matchedCat.children.forEach((sub) => {
+                subPillRow.appendChild(makePickerPill(sub.name, sub.href, existingMap.has(sub.href), parentRow));
+            });
+            picker.appendChild(subPillRow);
+            const hint = document.createElement('div');
+            hint.style.cssText = 'font-size:11px;color:#8B5E2B;margin-bottom:4px;';
+            hint.textContent = 'Tip: Click a pill to add it right below, or click a green ✓ pill to remove it.';
+            picker.appendChild(hint);
+        } else {
+            const emptyNote = document.createElement('div');
+            emptyNote.style.cssText = 'font-size:12px;color:#8B5E2B;background:#FFF;border:1px dashed #E5A93D;border-radius:8px;padding:7px 10px;margin-bottom:6px;';
+            emptyNote.innerHTML = `No child sub-categories under "<strong>${escapeMenuHtml(matchedCat.name)}</strong>" yet. <a href="${escapeMenuAttr(menuCatalog.manageCategoriesUrl || '/admin/categories')}" style="color:#122911;font-weight:800;text-decoration:underline;">Create Sub-Categories →</a>`;
+            picker.appendChild(emptyNote);
+        }
+    }
+
+    // Section B: All other items (collapsed under <details> if Section A matched children)
+    const buildMoreContent = () => {
+        const box = document.createElement('div');
+        const otherSubs = (menuCatalog?.subcategories || []).filter(
+            (s) => !hasMatchedChildren || !matchedCat.children.some((mc) => mc.href === s.href)
+        );
+        if (otherSubs.length > 0) {
+            box.appendChild(buildPickerSection('Sub-Categories', otherSubs, existingMap, parentRow, 'parentName'));
+        }
+        if ((menuCatalog?.categories || []).length > 0) {
+            box.appendChild(buildPickerSection('Top-Level Categories', menuCatalog.categories, existingMap, parentRow));
+        }
+        const pagesAndShortcuts = [
+            ...(menuCatalog?.shortcuts || []),
+            ...(menuCatalog?.pages || []),
+        ];
+        if (pagesAndShortcuts.length > 0) {
+            box.appendChild(buildPickerSection('CMS Pages & Shortcuts', pagesAndShortcuts, existingMap, parentRow));
+        }
+        return box;
+    };
+
+    if (hasMatchedChildren) {
+        const details = document.createElement('details');
+        details.setAttribute('data-picker-more', '1');
+        details.open = keepMoreOpen;
+        details.style.cssText = 'margin-top:6px;padding-top:6px;border-top:1px solid #EFE2CE;';
+        const summary = document.createElement('summary');
+        summary.style.cssText = 'cursor:pointer;font-size:11.5px;font-weight:700;color:#646B61;user-select:none;';
+        summary.textContent = 'More options: Other Sub-Categories, Categories & Pages';
+        details.appendChild(summary);
+        details.appendChild(buildMoreContent());
+        picker.appendChild(details);
+    } else {
+        picker.appendChild(buildMoreContent());
+    }
+}
+
+function toggleSubmenuPicker(btn) {
+    const parentRow = btn.closest('.menu-item-row');
+    const picker = parentRow?.querySelector('.submenu-picker');
+    if (!parentRow || !picker) return;
+    const willOpen = picker.style.display === 'none' || picker.style.display === '';
+
+    document.querySelectorAll('#headerMenuList .submenu-picker').forEach((p) => {
+        if (p !== picker) p.style.display = 'none';
+    });
+
+    if (willOpen) {
+        picker.style.display = 'block';
+        renderSubmenuPicker(parentRow);
+        const allRows = Array.from(document.querySelectorAll('#headerMenuList .menu-item-row'));
+        const idx = allRows.indexOf(parentRow);
+        const targetSelect = document.getElementById('menuAddTarget');
+        if (targetSelect && idx >= 0) {
+            targetSelect.value = String(idx);
+        }
+    } else {
+        picker.style.display = 'none';
+    }
+}
+
+function updateParentSubmenuBadges() {
+    document.querySelectorAll('#headerMenuList .menu-item-row').forEach((row) => {
+        const btn = row.querySelector('button[data-role="submenu-toggle-btn"]');
+        const count = row.querySelectorAll('.submenu-item-row').length;
+        if (btn) {
+            btn.textContent = count > 0 ? `+ Submenu (${count})` : '+ Submenu';
+        }
+        const picker = row.querySelector('.submenu-picker');
+        if (picker && picker.style.display !== 'none') {
+            renderSubmenuPicker(row);
+        }
+    });
 }
 
 function flashExistingRow(el, focusSelector) {
@@ -500,9 +789,10 @@ function createParentMenuRowEl(label, href, children = []) {
             </div>
             <input type="text" data-role="nav-label" value="${escapeMenuAttr(label)}" placeholder="Menu Label" oninput="refreshMenuTargetsAndPreview()">
             <input type="text" data-role="nav-href" value="${escapeMenuAttr(href)}" placeholder="/path or #" oninput="refreshMenuTargetsAndPreview()">
-            <button type="button" class="btn btn-outline btn-sm" onclick="addSubmenuItem(this, '', '')" title="Add dropdown submenu item">+ Submenu</button>
+            <button type="button" data-role="submenu-toggle-btn" class="btn btn-outline btn-sm" onclick="toggleSubmenuPicker(this)" title="Pick dropdown submenu items in 1 click">+ Submenu</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="removeMenuRow(this)" title="Remove menu item">✕</button>
         </div>
+        <div class="submenu-picker" style="display:none;margin-top:8px;padding:10px 12px;border:1px solid #EFE2CE;border-radius:10px;background:#FDF8EE;"></div>
         <div class="submenu-list" style="margin-top:8px;margin-left:24px;padding-left:12px;border-left:3px solid #E5A93D;display:none;flex-direction:column;gap:6px;"></div>
     `;
     if (Array.isArray(children) && children.length > 0) {
@@ -732,6 +1022,8 @@ function refreshMenuTargetsAndPreview() {
         }
         preview.appendChild(pill);
     });
+
+    updateParentSubmenuBadges();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

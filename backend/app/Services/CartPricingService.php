@@ -17,14 +17,16 @@ class CartPricingService
         return self::SLUG_ALIASES[$slug] ?? $slug;
     }
 
-    public function validateVoucher(?string $rawCode, int $subtotal): array
+    public function validateVoucher(?string $rawCode, int $subtotal, ?Voucher $preloadedVoucher = null): array
     {
         $code = strtoupper(trim((string) $rawCode));
         if ($code === '') {
             return ['valid' => false, 'voucher' => null, 'discount' => 0, 'message' => 'Please enter a voucher code.'];
         }
 
-        $voucher = Voucher::where('code', $code)->first();
+        $voucher = $preloadedVoucher && strtoupper((string) $preloadedVoucher->code) === $code
+            ? $preloadedVoucher
+            : Voucher::where('code', $code)->first();
         if (!$voucher || !$voucher->is_active) {
             return ['valid' => false, 'voucher' => null, 'discount' => 0, 'message' => 'Invalid voucher code. Try DRYMUNCH10'];
         }
@@ -38,7 +40,7 @@ class CartPricingService
         }
 
         if ($voucher->usage_limit !== null && $voucher->used_count >= $voucher->usage_limit) {
-            return ['valid' => false, 'voucher' => null, 'discount' => 0, 'message' => 'Voucher usage limit reached.'];
+            return ['valid' => false, 'voucher' => null, 'discount' => 0, 'message' => "Voucher {$voucher->code} usage limit ({$voucher->usage_limit} uses) has been reached and is no longer available."];
         }
 
         if ($voucher->min_order_bdt > 0 && $subtotal < $voucher->min_order_bdt) {
@@ -125,14 +127,14 @@ class CartPricingService
         ], $totals);
     }
 
-    public function computeTotals(int $subtotal, int $lineCount, string $deliveryZone = 'dhaka', ?string $voucherCode = null): array
+    public function computeTotals(int $subtotal, int $lineCount, string $deliveryZone = 'dhaka', ?string $voucherCode = null, ?Voucher $preloadedVoucher = null): array
     {
         $discountAmount = 0;
         $appliedCode = null;
         $voucherObj = null;
 
         if ($voucherCode && $lineCount > 0) {
-            $res = $this->validateVoucher($voucherCode, $subtotal);
+            $res = $this->validateVoucher($voucherCode, $subtotal, $preloadedVoucher);
             if ($res['valid']) {
                 $discountAmount = $res['discount'];
                 $appliedCode = $res['voucher']->code;

@@ -255,9 +255,17 @@ class OrderController extends Controller
 
             if ($voucherCode) {
                 $lockedVoucher = Voucher::where('code', strtoupper(trim($voucherCode)))->lockForUpdate()->first();
-                $voucherCheck = $this->pricing->validateVoucher($voucherCode, $subtotal);
-                if (!$voucherCheck['valid'] && $explicitVoucher) {
-                    return ['error' => $voucherCheck['message'], 'status' => 422];
+                $voucherCheck = $this->pricing->validateVoucher($voucherCode, $subtotal, $lockedVoucher);
+                if (!$voucherCheck['valid']) {
+                    if ($explicitVoucher) {
+                        return [
+                            'error' => $voucherCheck['message'],
+                            'field' => 'voucher_code',
+                            'status' => 422,
+                        ];
+                    }
+                    $voucherCode = null;
+                    $lockedVoucher = null;
                 }
             }
 
@@ -265,8 +273,20 @@ class OrderController extends Controller
                 $subtotal,
                 count($resolvedOrderItems),
                 $validated['delivery_zone'],
-                $voucherCode
+                $voucherCode,
+                $lockedVoucher
             );
+
+            // Check voucher usage limit atomically before mutating stock
+            if ($totals['voucher_code'] && $totals['discount_amount'] > 0 && $lockedVoucher) {
+                if ($lockedVoucher->usage_limit !== null && $lockedVoucher->used_count >= $lockedVoucher->usage_limit) {
+                    return [
+                        'error' => "Voucher {$lockedVoucher->code} usage limit ({$lockedVoucher->usage_limit} uses) has been reached and is no longer available.",
+                        'field' => 'voucher_code',
+                        'status' => 422,
+                    ];
+                }
+            }
 
             // Pass 2: Safe to mutate stock & voucher usage now that all validations succeeded
             foreach ($lockedVariants as $entry) {

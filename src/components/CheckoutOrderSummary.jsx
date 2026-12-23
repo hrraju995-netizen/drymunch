@@ -27,12 +27,29 @@ const CheckoutOrderSummary = ({
   taxAmount = 0,
   vatPercent = 0,
   totalPayable: propTotalPayable,
+  onApplyVoucher,
+  onRemoveVoucher,
   onPlaceOrder,
   isSubmitting = false,
   isOtpVerified = false,
   isOtpRequired,
 }) => {
   const [isMobileExpanded, setIsMobileExpanded] = useState(true);
+  const [promoInput, setPromoInput] = useState("");
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+
+  const handlePromoSubmit = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    const code = promoInput.trim().toUpperCase();
+    if (!code || !onApplyVoucher) return;
+    setIsApplyingPromo(true);
+    try {
+      const ok = await onApplyVoucher(code);
+      if (ok) setPromoInput("");
+    } finally {
+      setIsApplyingPromo(false);
+    }
+  };
   const { config } = useSiteConfig();
   const checkoutCfg = config?.pages?.checkout || {};
   const smsCfg = config?.sms || {};
@@ -172,6 +189,45 @@ const CheckoutOrderSummary = ({
                   </div>
                 );
               })
+            )}
+
+            {onApplyVoucher && hasItems && (
+              <div className="pt-2.5 border-t border-[#F2EFE7]">
+                {voucherCode ? (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EEF5EE] border border-[#CBE0CC] text-[10.5px]">
+                    <span className="font-bold text-[#1D4722] truncate">
+                      🎟 {voucherCode} applied
+                    </span>
+                    {onRemoveVoucher && (
+                      <button
+                        type="button"
+                        onClick={onRemoveVoucher}
+                        className="font-bold text-[#B91C1C] hover:underline cursor-pointer shrink-0"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <form onSubmit={handlePromoSubmit} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder="Promo code"
+                      aria-label="Promo code"
+                      className="flex-1 h-9 px-3 rounded-xl bg-[#FAF9F5] border border-[#E2DDD2] focus:border-[#122911] focus:bg-white text-[11px] font-semibold uppercase text-[#122911] placeholder-[#9BA098] focus:outline-none min-w-0"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isApplyingPromo || !promoInput.trim()}
+                      className="h-9 px-3 rounded-xl bg-[#122911] hover:bg-[#1B3B19] disabled:opacity-50 text-white text-[10.5px] font-bold shrink-0 cursor-pointer"
+                    >
+                      {isApplyingPromo ? "..." : "Apply"}
+                    </button>
+                  </form>
+                )}
+              </div>
             )}
 
             <div className="pt-2.5 border-t border-[#F2EFE7] space-y-1.5 text-[10.5px]">
@@ -354,6 +410,46 @@ const CheckoutOrderSummary = ({
                 <p className="text-[8.5px] text-[#DCE8DD] mt-0.5">Shelf Life</p>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Promo / Voucher Code Input */}
+        {onApplyVoucher && hasItems && (
+          <div className="mb-3.5 pb-3.5 border-b border-[#EFECE6]">
+            {voucherCode ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EEF5EE] border border-[#CBE0CC] text-[11px]">
+                <span className="font-bold text-[#1D4722] truncate">
+                  🎟 Voucher Applied: {voucherCode}
+                </span>
+                {onRemoveVoucher && (
+                  <button
+                    type="button"
+                    onClick={onRemoveVoucher}
+                    className="font-bold text-[#B91C1C] hover:underline cursor-pointer shrink-0"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handlePromoSubmit} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder="Promo / Voucher code"
+                  aria-label="Promo code"
+                  className="flex-1 h-9 px-3 rounded-xl bg-[#FAF9F5] border border-[#E2DDD2] focus:border-[#122911] focus:bg-white text-[11px] font-semibold uppercase text-[#122911] placeholder-[#9BA098] focus:outline-none min-w-0"
+                />
+                <button
+                  type="submit"
+                  disabled={isApplyingPromo || !promoInput.trim()}
+                  className="h-9 px-3.5 rounded-xl bg-[#122911] hover:bg-[#1B3B19] disabled:opacity-50 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  {isApplyingPromo ? "Checking..." : "Apply"}
+                </button>
+              </form>
+            )}
           </div>
         )}
 

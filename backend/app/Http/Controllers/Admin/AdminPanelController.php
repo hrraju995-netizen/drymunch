@@ -865,15 +865,61 @@ class AdminPanelController extends Controller
             'min_order_bdt' => ['nullable', 'integer', 'min:0'],
             'max_discount_bdt' => ['nullable', 'integer', 'min:1'],
             'usage_limit' => ['nullable', 'integer', 'min:1'],
+            'expires_at' => ['nullable', 'date'],
         ]);
 
         $validated['code'] = strtoupper(trim($validated['code']));
-        $validated['min_order_bdt'] = $validated['min_order_bdt'] ?? 0;
+        $validated['min_order_bdt'] = (int) ($validated['min_order_bdt'] ?? 0);
+        $validated['max_discount_bdt'] = $validated['max_discount_bdt'] ?? null;
+        $validated['usage_limit'] = $validated['usage_limit'] ?? null;
+        $validated['expires_at'] = $validated['expires_at'] ?? null;
         $validated['is_active'] = true;
 
         Voucher::create($validated);
 
         return back()->with('success', "Voucher {$validated['code']} created.");
+    }
+
+    public function voucherUpdate(Request $request, int $id): RedirectResponse
+    {
+        $voucher = Voucher::findOrFail($id);
+        $request->merge(['code' => strtoupper(trim((string) $request->input('code', $voucher->code)))]);
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:50', \Illuminate\Validation\Rule::unique('vouchers', 'code')->ignore($voucher->id)],
+            'description' => ['nullable', 'string', 'max:200'],
+            'discount_type' => ['required', 'in:percent,fixed'],
+            'discount_value' => [
+                'required',
+                'integer',
+                'min:1',
+                ...($request->input('discount_type') === 'percent' ? ['max:100'] : []),
+            ],
+            'min_order_bdt' => ['nullable', 'integer', 'min:0'],
+            'max_discount_bdt' => ['nullable', 'integer', 'min:1'],
+            'usage_limit' => ['nullable', 'integer', 'min:1'],
+            'expires_at' => ['nullable', 'date'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $payload = [
+            'code' => strtoupper(trim($validated['code'])),
+            'description' => $validated['description'] ?? null,
+            'discount_type' => $validated['discount_type'],
+            'discount_value' => (int) $validated['discount_value'],
+            'min_order_bdt' => (int) ($validated['min_order_bdt'] ?? 0),
+            'max_discount_bdt' => $validated['max_discount_bdt'] ?? null,
+            'usage_limit' => $validated['usage_limit'] ?? null,
+            'expires_at' => $validated['expires_at'] ?? null,
+        ];
+
+        if ($request->has('is_active')) {
+            $payload['is_active'] = $request->boolean('is_active');
+        }
+
+        $voucher->update($payload);
+
+        return back()->with('success', "Voucher {$voucher->code} updated.");
     }
 
     public function voucherToggle(int $id): RedirectResponse

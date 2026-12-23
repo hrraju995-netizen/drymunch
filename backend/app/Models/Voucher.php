@@ -33,4 +33,23 @@ class Voucher extends Model
             'is_active' => 'boolean',
         ];
     }
+
+    public function isLimitReached(): bool
+    {
+        return $this->usage_limit !== null && $this->used_count >= $this->usage_limit;
+    }
+
+    public function remainingUses(): ?int
+    {
+        if ($this->usage_limit === null) {
+            return null;
+        }
+
+        return max(0, (int) $this->usage_limit - (int) $this->used_count);
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->isPast();
+    }
 }

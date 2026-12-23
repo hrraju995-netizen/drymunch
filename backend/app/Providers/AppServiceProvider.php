@@ -9,7 +9,7 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public const RELEASE_STAMP = '2026-12-23-submenu-gallery-v5';
+    public const RELEASE_STAMP = '2026-12-23-easy-submenu-voucher-limit-v6';
 
     /**
      * Register any application services.

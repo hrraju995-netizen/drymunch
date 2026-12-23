@@ -56,6 +56,8 @@ const CheckoutPage = () => {
     clearCart,
     voucherCode,
     discountAmount,
+    applyVoucher,
+    removeVoucher,
     deliveryFee,
     taxAmount,
     vatPercent,
@@ -309,6 +311,9 @@ const CheckoutPage = () => {
       clearCart();
       toast.success(`Order ${orderResult.order_ref} confirmed!`);
     } catch (err) {
+      if (err?.errors?.voucher_code) {
+        await removeVoucher?.();
+      }
       if (err?.errors?.otp_verification_token) {
         setOtpVerification(null);
         setOtpErrorHighlight(true);
@@ -419,6 +424,20 @@ const CheckoutPage = () => {
               deliveryFee={shippingCost}
               discountAmount={discountAmount}
               voucherCode={voucherCode}
+              onApplyVoucher={async (code) => {
+                try {
+                  const res = await applyVoucher(code);
+                  toast.success(res?.message || `Voucher ${code} applied!`);
+                  return true;
+                } catch (err) {
+                  toast.error(err?.message || "Invalid voucher code.");
+                  return false;
+                }
+              }}
+              onRemoveVoucher={async () => {
+                await removeVoucher();
+                toast.info("Voucher removed.");
+              }}
               taxAmount={resolvedTax}
               vatPercent={vatPercent}
               totalPayable={totalPayable}

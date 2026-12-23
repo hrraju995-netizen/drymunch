@@ -75,6 +75,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/vouchers', [AdminPanelController::class, 'vouchers'])->name('vouchers');
             Route::post('/vouchers/bulk', [AdminPanelController::class, 'vouchersBulk'])->name('vouchers.bulk');
             Route::post('/vouchers', [AdminPanelController::class, 'voucherStore'])->name('vouchers.store');
+            Route::patch('/vouchers/{id}', [AdminPanelController::class, 'voucherUpdate'])->whereNumber('id')->name('vouchers.update');
             Route::patch('/vouchers/{id}/toggle', [AdminPanelController::class, 'voucherToggle'])->name('vouchers.toggle');
             Route::delete('/vouchers/{id}', [AdminPanelController::class, 'voucherDestroy'])->name('vouchers.destroy');
 

@@ -231,4 +231,127 @@ class MenuSubmenuAndProductGalleryTest extends TestCase
         $product->refresh();
         $this->assertSame([], $product->gallery_items);
     }
+
+    public function test_menu_builder_exposes_inline_submenu_picker_catalog_json(): void
+    {
+        $admin = User::where('email', 'admin@drymunch.com')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/categories', ['name' => 'Test Parent Cat'])
+            ->assertRedirect();
+        $parent = Category::where('slug', 'test-parent-cat')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/categories', ['name' => 'Test Child Sub', 'parent_id' => $parent->id])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get('/admin/appearance/header-footer')
+            ->assertOk()
+            ->assertSee('submenu-picker')
+            ->assertSee('toggleSubmenuPicker')
+            ->assertSee('detectParentCategory')
+            ->assertSee('Test Parent Cat')
+            ->assertSee('Test Child Sub');
+    }
+
+    public function test_voucher_usage_limit_counter_edit_and_strict_enforcement(): void
+    {
+        $admin = User::where('email', 'admin@drymunch.com')->firstOrFail();
+
+        // Create voucher with max usage limit of 2
+        $this->actingAs($admin)
+            ->post('/admin/vouchers', [
+                'code' => 'FIRST2TEST',
+                'description' => 'First 2 people only',
+                'discount_type' => 'fixed',
+                'discount_value' => 50,
+                'min_order_bdt' => 200,
+                'usage_limit' => 2,
+            ])
+            ->assertRedirect();
+
+        $voucher = \App\Models\Voucher::where('code', 'FIRST2TEST')->firstOrFail();
+        $this->assertSame(2, $voucher->usage_limit);
+        $this->assertSame(0, $voucher->used_count);
+
+        // Admin edits limit to 1000 and back to 2
+        $this->actingAs($admin)
+            ->patch("/admin/vouchers/{$voucher->id}", [
+                'code' => 'FIRST2TEST',
+                'description' => 'First 1000 promo',
+                'discount_type' => 'fixed',
+                'discount_value' => 50,
+                'min_order_bdt' => 200,
+                'usage_limit' => 1000,
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+        $this->assertSame(1000, $voucher->fresh()->usage_limit);
+
+        $this->actingAs($admin)
+            ->patch("/admin/vouchers/{$voucher->id}", [
+                'code' => 'FIRST2TEST',
+                'description' => 'First 2 people only',
+                'discount_type' => 'fixed',
+                'discount_value' => 50,
+                'min_order_bdt' => 200,
+                'usage_limit' => 2,
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+        $this->assertSame(2, $voucher->fresh()->usage_limit);
+
+        // Order #1 succeeds (used_count -> 1)
+        $orderPayload = fn (string $phone) => [
+            'customer' => ['first_name' => 'Buyer', 'last_name' => 'One', 'phone' => $phone],
+            'address' => ['street' => 'Banani Rd 11', 'district' => 'Dhaka (ঢাকা)', 'thana' => 'Banani', 'post_code' => '1213'],
+            'delivery_zone' => 'dhaka',
+            'payment_method' => 'cod',
+            'voucher_code' => 'FIRST2TEST',
+            'otp_verification_token' => $this->issueVerifiedOtpToken($phone),
+            'items' => [['product_slug' => 'rajshahi-amrapali-mango', 'weight' => '250g', 'quantity' => 1]],
+        ];
+
+        $this->postJson('/api/v1/orders', $orderPayload('01711000001'))
+            ->assertStatus(201)
+            ->assertJsonPath('order.voucher_code', 'FIRST2TEST')
+            ->assertJsonPath('order.discount_bdt', 50);
+        $this->assertSame(1, $voucher->fresh()->used_count);
+
+        // Order #2 succeeds (used_count -> 2, hits limit)
+        $this->postJson('/api/v1/orders', $orderPayload('01711000002'))
+            ->assertStatus(201)
+            ->assertJsonPath('order.voucher_code', 'FIRST2TEST');
+        $this->assertSame(2, $voucher->fresh()->used_count);
+
+        // Cart voucher apply & public validate now reject (422)
+        $this->withHeaders(['X-Cart-Session' => 'limit-test-session-1'])
+            ->postJson('/api/v1/cart/items', [
+                'product_slug' => 'rajshahi-amrapali-mango',
+                'weight' => '250g',
+                'quantity' => 1,
+            ])->assertOk();
+
+        $this->withHeaders(['X-Cart-Session' => 'limit-test-session-1'])
+            ->postJson('/api/v1/cart/voucher', ['code' => 'FIRST2TEST'])
+            ->assertStatus(422)
+            ->assertJsonFragment(['message' => 'Voucher FIRST2TEST usage limit (2 uses) has been reached and is no longer available.']);
+
+        $this->postJson('/api/v1/vouchers/validate', ['code' => 'FIRST2TEST', 'subtotal' => 480])
+            ->assertStatus(422);
+
+        // Order #3 rejected with errors.voucher_code and used_count stays 2
+        $this->postJson('/api/v1/orders', $orderPayload('01711000003'))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['voucher_code']);
+        $this->assertSame(2, $voucher->fresh()->used_count);
+
+        // Admin vouchers page shows live counter and Limit Reached badge
+        $this->actingAs($admin)
+            ->get('/admin/vouchers')
+            ->assertOk()
+            ->assertSee('2 / 2 used')
+            ->assertSee('Limit Reached');
+    }
 }
