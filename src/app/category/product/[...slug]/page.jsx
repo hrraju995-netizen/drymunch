@@ -133,7 +133,7 @@ const ProductDetailsPage = () => {
       quantity,
       unitPrice,
       totalPrice: unitPrice * quantity,
-      image: product.galleryItems?.[0]?.image,
+      image: product.galleryItems?.[0]?.image || product.image || "",
       locationPill: product.originPill,
     };
   };

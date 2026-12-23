@@ -111,9 +111,27 @@ const ProductDetailsHero = ({
       ? Math.min(50, activePack.stockQty)
       : 50;
 
-  const galleryItems = product.galleryItems || [];
-  const currentMedia =
-    galleryItems[activeThumbIdx] || galleryItems[0] || {};
+  const rawGallery = Array.isArray(product.galleryItems)
+    ? product.galleryItems.filter((item) => item && item.image)
+    : [];
+  const galleryItems =
+    rawGallery.length > 0
+      ? rawGallery
+      : product.image
+        ? [
+            {
+              id: "main",
+              tabLabel: "Main View",
+              caption: product.title || "",
+              image: product.image,
+            },
+          ]
+        : [];
+  const safeThumbIdx =
+    galleryItems.length > 0 && activeThumbIdx < galleryItems.length
+      ? activeThumbIdx
+      : 0;
+  const currentMedia = galleryItems[safeThumbIdx] || {};
 
   const totalAmount = (activePack?.price || 0) * qty;
   const ratingRounded = Math.max(
@@ -200,6 +218,39 @@ const ProductDetailsHero = ({
               <span>{product.originPill}</span>
             </div>
 
+            {/* Prev / Next Gallery Arrows */}
+            {galleryItems.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous product photo"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveThumbIdx(
+                      (prev) => (prev - 1 + galleryItems.length) % galleryItems.length
+                    );
+                  }}
+                  className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-[#122911] border border-black/10 shadow-sm flex items-center justify-center text-lg font-bold transition-all cursor-pointer"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next product photo"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveThumbIdx((prev) => (prev + 1) % galleryItems.length);
+                  }}
+                  className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-[#122911] border border-black/10 shadow-sm flex items-center justify-center text-lg font-bold transition-all cursor-pointer"
+                >
+                  ›
+                </button>
+                <div className="absolute bottom-2.5 sm:bottom-3.5 left-2.5 sm:left-3.5 z-10 px-2.5 py-1 rounded-lg bg-[#112614]/85 text-white text-[9px] sm:text-[10px] font-bold tracking-wide shadow-xs">
+                  {safeThumbIdx + 1} / {galleryItems.length}
+                </div>
+              </>
+            )}
+
             {/* Tech Badge */}
             <div className="absolute bottom-2.5 sm:bottom-3.5 right-2.5 sm:right-3.5 z-10 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/95 backdrop-blur-2xs text-[#122911] text-[8px] sm:text-[10px] font-bold shadow-xs border border-black/5">
               <svg
@@ -223,47 +274,50 @@ const ProductDetailsHero = ({
           </div>
 
           {/* Thumbnail Gallery */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
-            {galleryItems.map((thumb, idx) => {
-              const isSelected = idx === activeThumbIdx;
+          {galleryItems.length > 1 && (
+            <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
+              {galleryItems.map((thumb, idx) => {
+                const isSelected = idx === safeThumbIdx;
+                const label = thumb.tabLabel || `Photo ${idx + 1}`;
 
-              return (
-                <button
-                  key={thumb.id}
-                  type="button"
-                  onClick={() => setActiveThumbIdx(idx)}
-                  className={`group flex flex-col rounded-lg sm:rounded-xl overflow-hidden bg-white border text-left transition-all cursor-pointer ${
-                    isSelected
-                      ? "border-[#122911] ring-1 ring-[#122911]"
-                      : "border-[#E6E2D8] hover:border-[#C8C2B4]"
-                  }`}
-                >
-                  <div className="relative w-full h-[54px] sm:h-[68px] bg-[#F5F3EE]">
-                    {thumb.image && (
-                      <Image
-                        src={thumb.image}
-                        alt={thumb.tabLabel}
-                        fill
-                        unoptimized={typeof thumb.image === "string"}
-                        sizes="150px"
-                        className="object-cover"
-                      />
-                    )}
-                  </div>
-
-                  <span
-                    className={`py-1 text-center text-[8.5px] sm:text-[10px] font-semibold ${
+                return (
+                  <button
+                    key={`${thumb.id || "gallery"}-${idx}`}
+                    type="button"
+                    onClick={() => setActiveThumbIdx(idx)}
+                    className={`group flex flex-col rounded-lg sm:rounded-xl overflow-hidden bg-white border text-left transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-[#F4F8F4] text-[#122911] font-bold"
-                        : "text-[#5C635A]"
+                        ? "border-[#122911] ring-1 ring-[#122911]"
+                        : "border-[#E6E2D8] hover:border-[#C8C2B4]"
                     }`}
                   >
-                    {thumb.tabLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <div className="relative w-full h-[54px] sm:h-[68px] bg-[#F5F3EE]">
+                      {thumb.image && (
+                        <Image
+                          src={thumb.image}
+                          alt={label}
+                          fill
+                          unoptimized={typeof thumb.image === "string"}
+                          sizes="150px"
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+
+                    <span
+                      className={`py-1 px-1 text-center text-[8.5px] sm:text-[10px] font-semibold truncate w-full ${
+                        isSelected
+                          ? "bg-[#F4F8F4] text-[#122911] font-bold"
+                          : "text-[#5C635A]"
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* DESKTOP GUARANTEES */}
           <div className="hidden lg:block">
@@ -641,7 +695,9 @@ const ProductDetailsHero = ({
                 </p>
 
                 <p className="text-[9px] sm:text-[11px] text-[#6A6F68]">
-                  {currentMedia.tabLabel} — {currentMedia.caption}
+                  {[currentMedia.tabLabel || `Photo ${safeThumbIdx + 1}`, currentMedia.caption]
+                    .filter(Boolean)
+                    .join(" — ")}
                 </p>
               </div>
 
@@ -666,28 +722,58 @@ const ProductDetailsHero = ({
                   className="object-contain"
                 />
               )}
-            </div>
 
-            <div className="grid grid-cols-4 gap-2">
-              {galleryItems.map((thumb, idx) => {
-                const isSelected = idx === activeThumbIdx;
-
-                return (
+              {galleryItems.length > 1 && (
+                <>
                   <button
-                    key={thumb.id}
                     type="button"
-                    onClick={() => setActiveThumbIdx(idx)}
-                    className={`py-1.5 px-1 sm:px-2 rounded-lg text-[9px] sm:text-[11px] font-semibold border transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-[#122911] text-white border-[#122911]"
-                        : "bg-white text-[#4E544C] border-[#E5E1D7] hover:border-[#CFC9BC]"
-                    }`}
+                    aria-label="Previous lightbox photo"
+                    onClick={() =>
+                      setActiveThumbIdx(
+                        (prev) => (prev - 1 + galleryItems.length) % galleryItems.length
+                      )
+                    }
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#122911] border border-black/10 shadow-md flex items-center justify-center text-xl font-bold cursor-pointer"
                   >
-                    {thumb.tabLabel}
+                    ‹
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    aria-label="Next lightbox photo"
+                    onClick={() =>
+                      setActiveThumbIdx((prev) => (prev + 1) % galleryItems.length)
+                    }
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#122911] border border-black/10 shadow-md flex items-center justify-center text-xl font-bold cursor-pointer"
+                  >
+                    ›
+                  </button>
+                </>
+              )}
             </div>
+
+            {galleryItems.length > 1 && (
+              <div className="grid grid-cols-4 gap-2">
+                {galleryItems.map((thumb, idx) => {
+                  const isSelected = idx === safeThumbIdx;
+                  const label = thumb.tabLabel || `Photo ${idx + 1}`;
+
+                  return (
+                    <button
+                      key={`lb-${thumb.id || "gallery"}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveThumbIdx(idx)}
+                      className={`py-1.5 px-1 sm:px-2 rounded-lg text-[9px] sm:text-[11px] font-semibold border transition-all cursor-pointer truncate ${
+                        isSelected
+                          ? "bg-[#122911] text-white border-[#122911]"
+                          : "bg-white text-[#4E544C] border-[#E5E1D7] hover:border-[#CFC9BC]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

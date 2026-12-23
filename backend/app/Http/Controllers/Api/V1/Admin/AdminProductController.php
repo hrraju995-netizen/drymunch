@@ -35,7 +35,12 @@ class AdminProductController extends Controller
             'category_type' => ['nullable', 'string', 'max:60'],
             'short_description' => ['required', 'string'],
             'full_description' => ['required', 'string'],
-            'image_url' => ['nullable', 'string', 'max:255'],
+            'image_url' => ['nullable', 'string', 'max:500'],
+            'gallery_items' => ['nullable', 'array', 'max:20'],
+            'gallery_items.*.id' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.tabLabel' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.caption' => ['nullable', 'string', 'max:180'],
+            'gallery_items.*.image' => ['required_with:gallery_items', 'string', 'max:500'],
             'is_sugar_free' => ['sometimes', 'boolean'],
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.weight_label' => ['required', 'string', 'max:30'],
@@ -72,7 +77,8 @@ class AdminProductController extends Controller
                 'category_type' => $validated['category_type'] ?? 'fruit',
                 'short_description' => $validated['short_description'],
                 'full_description' => HtmlSanitizer::sanitize($validated['full_description']),
-                'image_url' => $validated['image_url'] ?? '/images/products/product-1.png',
+                'image_url' => HtmlSanitizer::sanitizeImageSrc($validated['image_url'] ?? '') ?: '/images/products/product-1.png',
+                'gallery_items' => $this->sanitizeGalleryItems($validated['gallery_items'] ?? []),
                 'is_sugar_free' => $validated['is_sugar_free'] ?? true,
                 'stock_status' => 'In Stock',
                 'is_active' => true,
@@ -114,7 +120,16 @@ class AdminProductController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'is_featured' => ['sometimes', 'boolean'],
             'batch_code' => ['sometimes', 'string', 'max:100'],
+            'gallery_items' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'gallery_items.*.id' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.tabLabel' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.caption' => ['nullable', 'string', 'max:180'],
+            'gallery_items.*.image' => ['required_with:gallery_items', 'string', 'max:500'],
         ]);
+
+        if (array_key_exists('gallery_items', $validated)) {
+            $validated['gallery_items'] = $this->sanitizeGalleryItems($validated['gallery_items'] ?? []);
+        }
 
         $product->update($validated);
 
@@ -161,5 +176,43 @@ class AdminProductController extends Controller
         $product->update(['is_active' => false]);
 
         return response()->json(['message' => 'Product deactivated.']);
+    }
+
+    private function sanitizeGalleryItems(array $items): array
+    {
+        $out = [];
+        $usedIds = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $image = HtmlSanitizer::sanitizeImageSrc(trim((string) ($item['image'] ?? '')));
+            if ($image === '') {
+                continue;
+            }
+            $n = count($out) + 1;
+            $label = trim((string) ($item['tabLabel'] ?? '')) ?: 'View ' . $n;
+            $baseId = trim((string) ($item['id'] ?? '')) !== '' ? Str::slug((string) $item['id']) : Str::slug($label);
+            if ($baseId === '') {
+                $baseId = 'view-' . $n;
+            }
+            $id = $baseId;
+            $suffix = 2;
+            while (isset($usedIds[$id])) {
+                $id = "{$baseId}-{$suffix}";
+                $suffix++;
+            }
+            $usedIds[$id] = true;
+            $out[] = [
+                'id' => $id,
+                'tabLabel' => $label,
+                'caption' => trim((string) ($item['caption'] ?? '')),
+                'image' => $image,
+            ];
+            if (count($out) >= 20) {
+                break;
+            }
+        }
+        return $out;
     }
 }

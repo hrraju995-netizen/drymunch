@@ -138,14 +138,52 @@ class AdminAppearanceController extends Controller
             'hotline_phone' => trim((string) $request->input('topbar.hotline_phone', '+880 1711-234567')),
         ], 'header', false, true);
 
-        $navLabels = $request->input('nav_label', []);
-        $navHrefs = $request->input('nav_href', []);
         $navItems = [];
-        foreach ($navLabels as $idx => $label) {
-            $lbl = trim((string) $label);
-            $href = HtmlSanitizer::sanitizeHref((string) ($navHrefs[$idx] ?? ''), '');
-            if ($lbl !== '' && $href !== '') {
-                $navItems[] = ['label' => $lbl, 'href' => $href];
+        if ($request->has('nav_items') && is_array($request->input('nav_items'))) {
+            foreach ($request->input('nav_items') as $rawItem) {
+                if (!is_array($rawItem)) {
+                    continue;
+                }
+                $lbl = trim((string) ($rawItem['label'] ?? ''));
+                $href = HtmlSanitizer::sanitizeHref((string) ($rawItem['href'] ?? ''), '');
+
+                $children = [];
+                if (!empty($rawItem['children']) && is_array($rawItem['children'])) {
+                    foreach ($rawItem['children'] as $rawChild) {
+                        if (!is_array($rawChild)) {
+                            continue;
+                        }
+                        $cLabel = trim((string) ($rawChild['label'] ?? ''));
+                        $cHref = HtmlSanitizer::sanitizeHref((string) ($rawChild['href'] ?? ''), '');
+                        if ($cLabel !== '' && $cHref !== '') {
+                            $children[] = [
+                                'label' => $cLabel,
+                                'href' => $cHref,
+                            ];
+                        }
+                    }
+                }
+
+                if ($lbl !== '' && ($href !== '' || !empty($children))) {
+                    $entry = [
+                        'label' => $lbl,
+                        'href' => $href !== '' ? $href : '#',
+                    ];
+                    if (!empty($children)) {
+                        $entry['children'] = $children;
+                    }
+                    $navItems[] = $entry;
+                }
+            }
+        } else {
+            $navLabels = $request->input('nav_label', []);
+            $navHrefs = $request->input('nav_href', []);
+            foreach ($navLabels as $idx => $label) {
+                $lbl = trim((string) $label);
+                $href = HtmlSanitizer::sanitizeHref((string) ($navHrefs[$idx] ?? ''), '');
+                if ($lbl !== '' && $href !== '') {
+                    $navItems[] = ['label' => $lbl, 'href' => $href];
+                }
             }
         }
 

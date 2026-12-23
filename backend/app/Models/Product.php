@@ -105,4 +105,91 @@ class Product extends Model
 
         return rtrim((string) config('drymunch.frontend_url', 'http://localhost:3000'), '/') . '/' . ltrim($img, '/');
     }
+
+    public static function resolveAdminPreviewUrl(?string $path): string
+    {
+        $val = trim((string) $path);
+        if ($val === '') {
+            return '';
+        }
+        if (
+            str_starts_with($val, 'http://') ||
+            str_starts_with($val, 'https://') ||
+            str_starts_with($val, '/storage/')
+        ) {
+            return $val;
+        }
+
+        return rtrim((string) config('drymunch.frontend_url', 'http://localhost:3000'), '/') . '/' . ltrim($val, '/');
+    }
+
+    public function storefrontGalleryItems(): array
+    {
+        $rawItems = is_array($this->gallery_items) ? $this->gallery_items : [];
+        $normalized = [];
+        $usedIds = [];
+        $mainImage = trim((string) ($this->image_url ?? ''));
+        $hasMainImage = false;
+
+        foreach ($rawItems as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $image = trim((string) ($item['image'] ?? ''));
+            if ($image === '') {
+                continue;
+            }
+
+            if ($mainImage !== '' && $image === $mainImage) {
+                $hasMainImage = true;
+            }
+
+            $n = count($normalized) + 1;
+            $tabLabel = trim((string) ($item['tabLabel'] ?? ''));
+            if ($tabLabel === '') {
+                $tabLabel = 'View ' . $n;
+            }
+            $caption = trim((string) ($item['caption'] ?? ''));
+
+            $baseId = trim((string) ($item['id'] ?? ''));
+            $slugId = $baseId !== ''
+                ? \Illuminate\Support\Str::slug($baseId)
+                : \Illuminate\Support\Str::slug($tabLabel);
+            if ($slugId === '') {
+                $slugId = 'view-' . $n;
+            }
+
+            $uniqueId = $slugId;
+            $suffix = 2;
+            while (isset($usedIds[$uniqueId])) {
+                $uniqueId = $slugId . '-' . $suffix;
+                $suffix++;
+            }
+            $usedIds[$uniqueId] = true;
+
+            $normalized[] = [
+                'id' => $uniqueId,
+                'tabLabel' => $tabLabel,
+                'caption' => $caption,
+                'image' => $image,
+            ];
+        }
+
+        if ($mainImage !== '' && !$hasMainImage) {
+            $mainId = 'main';
+            $suffix = 2;
+            while (isset($usedIds[$mainId])) {
+                $mainId = 'main-' . $suffix;
+                $suffix++;
+            }
+            array_unshift($normalized, [
+                'id' => $mainId,
+                'tabLabel' => 'Main View',
+                'caption' => (string) $this->title,
+                'image' => $mainImage,
+            ]);
+        }
+
+        return $normalized;
+    }
 }

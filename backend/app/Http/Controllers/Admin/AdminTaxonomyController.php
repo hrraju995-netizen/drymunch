@@ -35,11 +35,31 @@ class AdminTaxonomyController extends Controller
 
         foreach ($categories as $cat) {
             foreach ($navItems as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
                 $href = (string) ($item['href'] ?? '');
                 if ($this->categoryMatchesMenuHref($cat, $href)) {
                     $menuCategoryIds[] = $cat->id;
                     $menuLabelsByCategoryId[$cat->id] = (string) ($item['label'] ?? $cat->name);
                     break;
+                }
+                if (!empty($item['children']) && is_array($item['children'])) {
+                    $matchedChild = null;
+                    foreach ($item['children'] as $child) {
+                        if (!is_array($child)) {
+                            continue;
+                        }
+                        if ($this->categoryMatchesMenuHref($cat, (string) ($child['href'] ?? ''))) {
+                            $matchedChild = $child;
+                            break;
+                        }
+                    }
+                    if ($matchedChild) {
+                        $menuCategoryIds[] = $cat->id;
+                        $menuLabelsByCategoryId[$cat->id] = (string) ($matchedChild['label'] ?? $cat->name);
+                        break;
+                    }
                 }
             }
         }
@@ -348,8 +368,18 @@ class AdminTaxonomyController extends Controller
         $items = is_array($navbar['nav_items'] ?? null) ? $navbar['nav_items'] : [];
 
         foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
             if ($this->categoryMatchesMenuHref($category, (string) ($item['href'] ?? ''))) {
                 return true;
+            }
+            if (!empty($item['children']) && is_array($item['children'])) {
+                foreach ($item['children'] as $child) {
+                    if (is_array($child) && $this->categoryMatchesMenuHref($category, (string) ($child['href'] ?? ''))) {
+                        return true;
+                    }
+                }
             }
         }
 
@@ -366,6 +396,9 @@ class AdminTaxonomyController extends Controller
         if ($shouldInclude) {
             $updated = false;
             foreach ($items as $idx => $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
                 if ($this->categoryMatchesMenuHref($category, (string) ($item['href'] ?? ''))) {
                     $items[$idx]['href'] = $targetHref;
                     if ($trimmedLabel !== '') {
@@ -373,6 +406,18 @@ class AdminTaxonomyController extends Controller
                     }
                     $updated = true;
                     break;
+                }
+                if (!empty($item['children']) && is_array($item['children'])) {
+                    foreach ($item['children'] as $cIdx => $child) {
+                        if (is_array($child) && $this->categoryMatchesMenuHref($category, (string) ($child['href'] ?? ''))) {
+                            $items[$idx]['children'][$cIdx]['href'] = $targetHref;
+                            if ($trimmedLabel !== '') {
+                                $items[$idx]['children'][$cIdx]['label'] = $trimmedLabel;
+                            }
+                            $updated = true;
+                            break 2;
+                        }
+                    }
                 }
             }
             if (!$updated) {
@@ -382,10 +427,28 @@ class AdminTaxonomyController extends Controller
                 ];
             }
         } else {
-            $items = array_filter(
-                $items,
-                fn ($item) => !$this->categoryMatchesMenuHref($category, (string) ($item['href'] ?? ''))
-            );
+            $filtered = [];
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                if ($this->categoryMatchesMenuHref($category, (string) ($item['href'] ?? ''))) {
+                    continue;
+                }
+                if (!empty($item['children']) && is_array($item['children'])) {
+                    $nextChildren = array_values(array_filter(
+                        $item['children'],
+                        fn ($child) => is_array($child) && !$this->categoryMatchesMenuHref($category, (string) ($child['href'] ?? ''))
+                    ));
+                    if (!empty($nextChildren)) {
+                        $item['children'] = $nextChildren;
+                    } else {
+                        unset($item['children']);
+                    }
+                }
+                $filtered[] = $item;
+            }
+            $items = $filtered;
         }
 
         $navbar['nav_items'] = array_values($items);

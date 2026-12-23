@@ -294,7 +294,15 @@ class AdminPanelController extends Controller
             'meta_keywords' => ['nullable', 'string', 'max:255'],
             'og_image_url' => ['nullable', 'string', 'max:500'],
             'image_file' => ['nullable', 'image', 'max:4096'],
-            'image_url' => ['nullable', 'string', 'max:255'],
+            'image_url' => ['nullable', 'string', 'max:500'],
+            'gallery_items' => ['nullable', 'array', 'max:20'],
+            'gallery_items.*.id' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.tabLabel' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.caption' => ['nullable', 'string', 'max:180'],
+            'gallery_items.*.image' => ['nullable', 'string', 'max:500'],
+            'gallery_items.*.file' => ['nullable', 'image', 'max:4096'],
+            'gallery_files' => ['nullable', 'array', 'max:20'],
+            'gallery_files.*' => ['image', 'max:4096'],
             'price_250g' => ['nullable', 'integer', 'min:1'],
             'stock_250g' => ['nullable', 'integer', 'min:0'],
             'price_500g' => ['nullable', 'integer', 'min:1'],
@@ -317,11 +325,13 @@ class AdminPanelController extends Controller
             $counter++;
         }
 
-        $imageUrl = trim((string) ($validated['image_url'] ?? '')) ?: '/images/products/product-1.png';
+        $imageUrl = HtmlSanitizer::sanitizeImageSrc(trim((string) ($validated['image_url'] ?? ''))) ?: '/images/products/product-1.png';
         if ($request->hasFile('image_file')) {
             $path = $request->file('image_file')->store('products', 'public');
             $imageUrl = asset('storage/' . $path);
         }
+
+        $galleryItems = $this->resolveGalleryItemsFromRequest($request);
 
         $variantsInput = $this->resolveVariantRowsFromRequest($request, $validated);
         $totalStock = array_sum(array_column($variantsInput, 'stock_qty'));
@@ -356,7 +366,7 @@ class AdminPanelController extends Controller
         }
         $variantsInput = $dedupedVariants;
 
-        $createdProduct = DB::transaction(function () use ($request, $validated, $slug, $imageUrl, $variantsInput, $totalStock, $originTag, $regionId, $categoryType, $shortDesc, $fullDesc) {
+        $createdProduct = DB::transaction(function () use ($request, $validated, $slug, $imageUrl, $galleryItems, $variantsInput, $totalStock, $originTag, $regionId, $categoryType, $shortDesc, $fullDesc) {
             $product = Product::create([
                 'slug' => $slug,
                 'title' => $validated['title'],
@@ -385,6 +395,7 @@ class AdminPanelController extends Controller
                 'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
                 'popularity_index' => (int) Product::max('popularity_index') + 1,
                 'image_url' => $imageUrl,
+                'gallery_items' => $galleryItems,
                 'seo_title' => $validated['seo_title'] ?? null,
                 'seo_description' => $validated['seo_description'] ?? null,
                 'meta_keywords' => $validated['meta_keywords'] ?? null,
@@ -494,7 +505,15 @@ class AdminPanelController extends Controller
             'is_featured' => ['nullable', 'boolean'],
             'is_sugar_free' => ['nullable', 'boolean'],
             'image_file' => ['nullable', 'image', 'max:4096'],
-            'image_url' => ['nullable', 'string', 'max:255'],
+            'image_url' => ['nullable', 'string', 'max:500'],
+            'gallery_items' => ['nullable', 'array', 'max:20'],
+            'gallery_items.*.id' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.tabLabel' => ['nullable', 'string', 'max:60'],
+            'gallery_items.*.caption' => ['nullable', 'string', 'max:180'],
+            'gallery_items.*.image' => ['nullable', 'string', 'max:500'],
+            'gallery_items.*.file' => ['nullable', 'image', 'max:4096'],
+            'gallery_files' => ['nullable', 'array', 'max:20'],
+            'gallery_files.*' => ['image', 'max:4096'],
             'short_description' => ['nullable', 'string'],
             'full_description' => ['nullable', 'string'],
             'seo_title' => ['nullable', 'string', 'max:160'],
@@ -512,11 +531,19 @@ class AdminPanelController extends Controller
             'variants.*.stock_qty' => ['required_with:variants', 'integer', 'min:0'],
         ]);
 
-        $imageUrl = trim((string) ($validated['image_url'] ?? '')) ?: $product->image_url;
+        $imageUrl = HtmlSanitizer::sanitizeImageSrc(trim((string) ($validated['image_url'] ?? ''))) ?: $product->image_url;
         if ($request->hasFile('image_file')) {
             $path = $request->file('image_file')->store('products', 'public');
             $imageUrl = asset('storage/' . $path);
         }
+
+        $shouldUpdateGallery = $request->boolean('gallery_submitted')
+            || $request->has('gallery_items')
+            || $request->hasFile('gallery_files')
+            || $request->hasFile('gallery_items');
+        $galleryItems = $shouldUpdateGallery
+            ? $this->resolveGalleryItemsFromRequest($request)
+            : $product->gallery_items;
 
         $originTag = strtoupper(trim((string) ($validated['origin_tag'] ?? '')) ?: $product->origin_tag ?: 'PURE BENGAL HARVEST');
         $fullDesc = HtmlSanitizer::sanitize(trim((string) ($validated['full_description'] ?? '')) ?: $product->full_description);
@@ -539,7 +566,7 @@ class AdminPanelController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $product, $validated, $imageUrl, $originTag, $shortDesc, $fullDesc) {
+        DB::transaction(function () use ($request, $product, $validated, $imageUrl, $galleryItems, $originTag, $shortDesc, $fullDesc) {
             $product->update([
                 'title' => $validated['title'],
                 'origin_tag' => $originTag,
@@ -563,6 +590,7 @@ class AdminPanelController extends Controller
                 'is_featured' => $request->has('is_featured') ? $request->boolean('is_featured') : $product->is_featured,
                 'is_sugar_free' => $request->has('is_sugar_free') ? $request->boolean('is_sugar_free') : $product->is_sugar_free,
                 'image_url' => $imageUrl,
+                'gallery_items' => $galleryItems,
                 'short_description' => $shortDesc,
                 'full_description' => $fullDesc ?: $shortDesc,
                 'seo_title' => $validated['seo_title'] ?? null,
@@ -618,6 +646,84 @@ class AdminPanelController extends Controller
         });
 
         return redirect()->route('admin.products')->with('success', "Product \"{$product->title}\" updated.");
+    }
+
+    private function resolveGalleryItemsFromRequest(Request $request): array
+    {
+        $inputRows = is_array($request->input('gallery_items')) ? $request->input('gallery_items') : [];
+        $fileRows = is_array($request->file('gallery_items')) ? $request->file('gallery_items') : [];
+
+        $keys = array_unique(array_merge(array_keys($inputRows), array_keys($fileRows)));
+        $resolved = [];
+        $usedIds = [];
+
+        $appendItem = function (string $image, string $tabLabel, string $caption, string $rawId = '') use (&$resolved, &$usedIds) {
+            if (count($resolved) >= 20 || $image === '') {
+                return;
+            }
+            $n = count($resolved) + 1;
+            $label = trim($tabLabel) !== '' ? trim($tabLabel) : 'View ' . $n;
+            $baseId = trim($rawId) !== '' ? Str::slug($rawId) : Str::slug($label);
+            if ($baseId === '') {
+                $baseId = 'view-' . $n;
+            }
+            $id = $baseId;
+            $suffix = 2;
+            while (isset($usedIds[$id])) {
+                $id = "{$baseId}-{$suffix}";
+                $suffix++;
+            }
+            $usedIds[$id] = true;
+
+            $resolved[] = [
+                'id' => $id,
+                'tabLabel' => $label,
+                'caption' => trim($caption),
+                'image' => $image,
+            ];
+        };
+
+        foreach ($keys as $idx) {
+            $row = is_array($inputRows[$idx] ?? null) ? $inputRows[$idx] : [];
+            $img = '';
+            if ($request->hasFile("gallery_items.{$idx}.file")) {
+                $uploaded = $request->file("gallery_items.{$idx}.file");
+                $path = $uploaded->store('products/gallery', 'public');
+                $img = asset('storage/' . $path);
+            } else {
+                $img = HtmlSanitizer::sanitizeImageSrc(trim((string) ($row['image'] ?? '')));
+            }
+
+            if ($img === '') {
+                continue;
+            }
+
+            $appendItem(
+                $img,
+                (string) ($row['tabLabel'] ?? ''),
+                (string) ($row['caption'] ?? ''),
+                (string) ($row['id'] ?? '')
+            );
+        }
+
+        if ($request->hasFile('gallery_files')) {
+            $bulkFiles = $request->file('gallery_files');
+            if (is_array($bulkFiles)) {
+                foreach ($bulkFiles as $file) {
+                    if (!$file || !$file->isValid()) {
+                        continue;
+                    }
+                    if (count($resolved) >= 20) {
+                        break;
+                    }
+                    $path = $file->store('products/gallery', 'public');
+                    $nextNum = count($resolved) + 1;
+                    $appendItem(asset('storage/' . $path), 'View ' . $nextNum, '');
+                }
+            }
+        }
+
+        return $resolved;
     }
 
     private function resolveVariantRowsFromRequest(Request $request, array $validated): array

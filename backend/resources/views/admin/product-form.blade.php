@@ -5,9 +5,22 @@
     $pageTitle = $isEdit ? "Edit {$product->title}" : 'Add New Product';
     $actionUrl = $isEdit ? route('admin.products.full.update', $product->id) : route('admin.products.store');
     $existingImg = $product?->image_url ?: '';
-    $previewImg = $existingImg;
-    if ($previewImg && str_starts_with($previewImg, '/images/')) {
-        $previewImg = rtrim(config('drymunch.frontend_url', 'http://localhost:3000'), '/') . $previewImg;
+    $previewImg = \App\Models\Product::resolveAdminPreviewUrl($existingImg);
+    $initialGallery = [];
+    if ($isEdit && is_array($product->gallery_items)) {
+        foreach ($product->gallery_items as $gItem) {
+            if (!is_array($gItem) || empty($gItem['image'])) {
+                continue;
+            }
+            $rawGImg = (string) $gItem['image'];
+            $initialGallery[] = [
+                'id' => (string) ($gItem['id'] ?? ''),
+                'tabLabel' => (string) ($gItem['tabLabel'] ?? ''),
+                'caption' => (string) ($gItem['caption'] ?? ''),
+                'image' => $rawGImg,
+                'preview' => \App\Models\Product::resolveAdminPreviewUrl($rawGImg),
+            ];
+        }
     }
     $initialVariants = $isEdit && $product->variants->isNotEmpty()
         ? $product->variants->map(fn ($v) => [
@@ -84,10 +97,11 @@
 
             <div class="card">
                 <div class="card-header">
-                    <h2>2. Product Image</h2>
+                    <h2>2. Product Image &amp; Gallery</h2>
                     <span class="badge badge-gray">Drag &amp; Drop</span>
                 </div>
 
+                <label class="field">Main Cover Image</label>
                 <div class="dm-dropzone" style="margin-bottom:12px;">
                     <div class="dm-dropzone-preview" style="width:84px;height:84px;">
                         @if ($previewImg)
@@ -97,15 +111,39 @@
                         @endif
                     </div>
                     <div class="dm-dropzone-meta">
-                        <strong>Drop product photo here or click to browse</strong>
+                        <strong>Drop main product photo here or click to browse</strong>
                         <span data-file-label>Recommended: Square JPG/PNG/WebP up to 4MB</span>
                     </div>
                     <input type="file" name="image_file" accept="image/*">
                 </div>
 
-                <div>
-                    <label class="field">Or Paste Image URL (optional)</label>
+                <div style="margin-bottom:18px;">
+                    <label class="field">Or Paste Main Image URL (optional)</label>
                     <input type="text" name="image_url" value="{{ old('image_url', $existingImg) }}" placeholder="/images/products/product-1.png or https://...">
+                </div>
+
+                <div style="padding-top:16px;border-top:1px solid #EFECE3;">
+                    <input type="hidden" name="gallery_submitted" value="1">
+                    <div class="card-header" style="border:none;padding-bottom:8px;margin-bottom:8px;">
+                        <div class="inline-form" style="gap:8px;">
+                            <h2 style="font-size:14.5px;margin:0;">Product Gallery Images</h2>
+                            <span id="galleryCountBadge" class="badge badge-amber">{{ count($initialGallery) }} Photos</span>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="addGalleryRow({})">+ Add Photo by URL</button>
+                    </div>
+
+                    <p class="help-text" style="margin-top:0;margin-bottom:10px;">Upload multiple gallery photos (Pouch, Texture, Serving, Back View, etc.) or add via URL. You can reorder items and set tab labels shown under the product image.</p>
+
+                    <div id="galleryBulkDropzone" style="position:relative;border:2px dashed #D1C9B9;border-radius:14px;background:#FAF9F5;padding:14px 16px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all 0.15s ease;margin-bottom:12px;">
+                        <div style="width:48px;height:48px;border-radius:10px;border:1px solid #E5E0D5;background:#FFF;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">🖼️</div>
+                        <div>
+                            <strong style="display:block;font-size:13px;color:#122911;">Drop multiple gallery photos here or click to select</strong>
+                            <span id="galleryBulkLabel" style="display:block;font-size:11.5px;color:#646B61;margin-top:2px;">JPG, PNG, WebP up to 4MB each (max 20 photos)</span>
+                        </div>
+                        <input id="galleryBulkInput" type="file" name="gallery_files[]" accept="image/*" multiple style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;">
+                    </div>
+
+                    <div id="galleryItemsContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
                 </div>
             </div>
 
@@ -301,7 +339,148 @@
 @push('scripts')
 <script>
 const initialVariants = @json($initialVariants);
+const initialGallery = @json($initialGallery);
+const frontendBaseUrl = @json(rtrim((string) config('drymunch.frontend_url', 'http://localhost:3000'), '/'));
 let variantIdx = 0;
+
+function resolveGalleryPreviewSrc(rawUrl) {
+    const val = String(rawUrl ?? '').trim();
+    if (!val) return '';
+    if (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/storage/') || val.startsWith('data:')) {
+        return val;
+    }
+    return `${frontendBaseUrl}/${val.replace(/^\/+/, '')}`;
+}
+
+function updateGalleryCount() {
+    const badge = document.getElementById('galleryCountBadge');
+    const count = document.querySelectorAll('#galleryItemsContainer .gallery-item-row').length;
+    if (badge) {
+        badge.textContent = `${count} ${count === 1 ? 'Photo' : 'Photos'}`;
+    }
+}
+
+function reindexGalleryInputs() {
+    const rows = document.querySelectorAll('#galleryItemsContainer .gallery-item-row');
+    rows.forEach((row, i) => {
+        row.querySelector('input[data-role="g-id"]')?.setAttribute('name', `gallery_items[${i}][id]`);
+        row.querySelector('input[data-role="g-label"]')?.setAttribute('name', `gallery_items[${i}][tabLabel]`);
+        row.querySelector('input[data-role="g-caption"]')?.setAttribute('name', `gallery_items[${i}][caption]`);
+        row.querySelector('input[data-role="g-image"]')?.setAttribute('name', `gallery_items[${i}][image]`);
+        row.querySelector('input[data-role="g-file"]')?.setAttribute('name', `gallery_items[${i}][file]`);
+    });
+    updateGalleryCount();
+}
+
+function setGalleryThumb(row, src) {
+    const thumbBox = row.querySelector('.gallery-thumb-box');
+    if (!thumbBox) return;
+    if (src) {
+        thumbBox.innerHTML = `<img src="${escapeAttr(src)}" alt="Gallery preview" style="width:100%;height:100%;object-fit:cover;">`;
+    } else {
+        thumbBox.innerHTML = '<span style="font-size:10px;color:#646B61;font-weight:700;">No Img</span>';
+    }
+}
+
+function addGalleryRow(item = {}, fileObj = null) {
+    const container = document.getElementById('galleryItemsContainer');
+    if (!container) return null;
+    if (container.querySelectorAll('.gallery-item-row').length >= 20) {
+        alert('Maximum 20 gallery photos are allowed.');
+        return null;
+    }
+
+    const row = document.createElement('div');
+    row.className = 'gallery-item-row';
+    row.style.cssText = 'display:grid;grid-template-columns:64px auto 1fr auto;gap:10px;align-items:center;padding:10px;border:1px solid #E5E0D5;border-radius:12px;background:#FAF9F5;';
+    const previewSrc = item.preview || resolveGalleryPreviewSrc(item.image || '');
+
+    row.innerHTML = `
+        <div class="gallery-thumb-box" style="width:64px;height:64px;border-radius:10px;border:1px solid #E5E0D5;background:#FFF;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            ${previewSrc ? `<img src="${escapeAttr(previewSrc)}" alt="Gallery preview" style="width:100%;height:100%;object-fit:cover;">` : '<span style="font-size:10px;color:#646B61;font-weight:700;">No Img</span>'}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding:4px 7px;" onclick="moveGalleryRow(this, -1)" title="Move up">↑</button>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:4px 7px;" onclick="moveGalleryRow(this, 1)" title="Move down">↓</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+            <input type="hidden" data-role="g-id" value="${escapeAttr(item.id || '')}">
+            <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:8px;">
+                <input type="text" data-role="g-label" value="${escapeAttr(item.tabLabel || '')}" placeholder="Tab Label (e.g. Pouch, Texture)">
+                <input type="text" data-role="g-caption" value="${escapeAttr(item.caption || '')}" placeholder="Caption (optional)">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">
+                <input type="text" data-role="g-image" value="${escapeAttr(item.image || '')}" placeholder="Image URL or upload file →">
+                <label class="btn btn-outline btn-sm" style="position:relative;overflow:hidden;cursor:pointer;">
+                    <span>Upload / Replace</span>
+                    <input type="file" data-role="g-file" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;">
+                </label>
+            </div>
+            <span class="gallery-file-note" style="font-size:11px;color:#8B5E2B;display:none;"></span>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" onclick="removeGalleryRow(this)" title="Remove photo">✕</button>
+    `;
+
+    const urlInput = row.querySelector('input[data-role="g-image"]');
+    const fileInput = row.querySelector('input[data-role="g-file"]');
+    const fileNote = row.querySelector('.gallery-file-note');
+
+    urlInput?.addEventListener('input', () => {
+        if (!fileInput?.files?.length) {
+            setGalleryThumb(row, resolveGalleryPreviewSrc(urlInput.value));
+        }
+    });
+
+    fileInput?.addEventListener('change', () => {
+        const chosen = fileInput.files && fileInput.files[0];
+        if (!chosen) return;
+        if (fileNote) {
+            fileNote.textContent = `Selected file: ${chosen.name} (${Math.max(1, Math.round(chosen.size / 1024))} KB)`;
+            fileNote.style.display = 'block';
+        }
+        if (chosen.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = (ev) => setGalleryThumb(row, ev.target.result);
+            reader.readAsDataURL(chosen);
+        }
+    });
+
+    if (fileObj && fileInput && typeof DataTransfer !== 'undefined') {
+        const dt = new DataTransfer();
+        dt.items.add(fileObj);
+        fileInput.files = dt.files;
+        if (fileNote) {
+            fileNote.textContent = `Queued upload: ${fileObj.name} (${Math.max(1, Math.round(fileObj.size / 1024))} KB)`;
+            fileNote.style.display = 'block';
+        }
+        if (fileObj.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = (ev) => setGalleryThumb(row, ev.target.result);
+            reader.readAsDataURL(fileObj);
+        }
+    }
+
+    container.appendChild(row);
+    reindexGalleryInputs();
+    return row;
+}
+
+function moveGalleryRow(btn, dir) {
+    const row = btn.closest('.gallery-item-row');
+    const container = document.getElementById('galleryItemsContainer');
+    if (!row || !container) return;
+    if (dir < 0 && row.previousElementSibling) {
+        container.insertBefore(row, row.previousElementSibling);
+    } else if (dir > 0 && row.nextElementSibling) {
+        container.insertBefore(row.nextElementSibling, row);
+    }
+    reindexGalleryInputs();
+}
+
+function removeGalleryRow(btn) {
+    btn.closest('.gallery-item-row')?.remove();
+    reindexGalleryInputs();
+}
 
 function renderVariantRow(v) {
     const idx = variantIdx++;
@@ -368,6 +547,59 @@ function insertTag(elId, openTag, closeTag) {
 
 document.addEventListener('DOMContentLoaded', () => {
     initialVariants.forEach(renderVariantRow);
+    initialGallery.forEach((g) => addGalleryRow(g));
+    reindexGalleryInputs();
+
+    const bulkDropzone = document.getElementById('galleryBulkDropzone');
+    const bulkInput = document.getElementById('galleryBulkInput');
+    const bulkLabel = document.getElementById('galleryBulkLabel');
+
+    function handleBulkGalleryFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+        if (files.length === 0) return;
+
+        if (typeof DataTransfer !== 'undefined') {
+            files.forEach((file) => {
+                const count = document.querySelectorAll('#galleryItemsContainer .gallery-item-row').length;
+                if (count >= 20) return;
+                const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+                const tabLabel = cleanName ? cleanName.slice(0, 24) : `View ${count + 1}`;
+                addGalleryRow({ tabLabel, caption: '', image: '' }, file);
+            });
+            if (bulkInput) bulkInput.value = '';
+            if (bulkLabel) {
+                bulkLabel.textContent = `Added ${files.length} photo(s) to gallery queue below. Click Save to upload.`;
+            }
+        } else if (bulkLabel) {
+            bulkLabel.textContent = `${files.length} file(s) selected: ${files.map((f) => f.name).join(', ')}`;
+        }
+    }
+
+    if (bulkDropzone && bulkInput) {
+        ['dragenter', 'dragover'].forEach((evt) => {
+            bulkDropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                bulkDropzone.style.borderColor = '#122911';
+                bulkDropzone.style.background = '#F1F6F1';
+            });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+            bulkDropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                bulkDropzone.style.borderColor = '#D1C9B9';
+                bulkDropzone.style.background = '#FAF9F5';
+            });
+        });
+        bulkDropzone.addEventListener('drop', (e) => {
+            handleBulkGalleryFiles(e.dataTransfer?.files);
+        });
+        bulkInput.addEventListener('change', () => {
+            handleBulkGalleryFiles(bulkInput.files);
+        });
+    }
+
+    document.querySelector('form[enctype="multipart/form-data"]')?.addEventListener('submit', reindexGalleryInputs);
 
     const titleInput = document.getElementById('prodTitle');
     const slugPreview = document.getElementById('slugPreview');

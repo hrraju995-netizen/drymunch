@@ -50,6 +50,26 @@
                     <div style="font-size:13.5px;color:#4E544C;line-height:1.7;">{!! \App\Services\HtmlSanitizer::sanitize($product->full_description) !!}</div>
                 </div>
             @endif
+
+            @php
+                $showGallery = $product->storefrontGalleryItems();
+            @endphp
+            @if (!empty($showGallery))
+                <div style="margin-top:18px;padding-top:16px;border-top:1px solid #EFECE3;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <h2 style="font-size:14px;margin:0;">Product Gallery ({{ count($showGallery) }})</h2>
+                        <a href="{{ route('admin.products.edit', $product->id) }}" style="font-size:12px;font-weight:700;color:#8B5E2B;">Manage Gallery →</a>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                        @foreach ($showGallery as $gItem)
+                            <div style="width:92px;border:1px solid #E5E0D5;border-radius:10px;background:#FAF9F5;overflow:hidden;">
+                                <img src="{{ \App\Models\Product::resolveAdminPreviewUrl($gItem['image'] ?? '') }}" alt="{{ $gItem['tabLabel'] ?? 'Gallery photo' }}" style="width:92px;height:72px;object-fit:cover;display:block;background:#FFF;">
+                                <div style="padding:4px 6px;font-size:10.5px;font-weight:700;color:#122911;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $gItem['tabLabel'] ?? 'View' }}</div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
         </div>
 
         <div class="card">

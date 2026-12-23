@@ -14,6 +14,7 @@ import {
   HelpCircle,
   LogOut,
   Package,
+  ChevronDown,
 } from "lucide-react";
 import mainLogo from "./../../public/mainLogo.png";
 import { useCart } from "@/context/CartContext";
@@ -24,24 +25,117 @@ import TopCartDrawer from "@/components/TopCartDrawer";
 import NavbarSearch from "@/components/NavbarSearch";
 
 function MobileDrawerNavLinks({ dynamicNavItems, pathname, searchParams, onNavigate }) {
+  const [expandedMap, setExpandedMap] = useState({});
+
+  const toggleGroup = (idx, currentlyExpanded) => {
+    setExpandedMap((prev) => ({ ...prev, [idx]: !currentlyExpanded }));
+  };
+
   return (
     <ul className="space-y-1.5">
       {dynamicNavItems.map((item, idx) => {
-        const isActive = isNavItemActive(item.href, pathname, searchParams);
+        const children = Array.isArray(item.children)
+          ? item.children.filter((c) => c?.label && c?.href)
+          : [];
+        const hasChildren = children.length > 0;
+        const hasActiveChild = children.some((c) =>
+          isNavItemActive(c.href, pathname, searchParams)
+        );
+        const isActive =
+          isNavItemActive(item.href, pathname, searchParams) || hasActiveChild;
+
+        if (!hasChildren) {
+          return (
+            <li key={`${item.href}-${idx}`}>
+              <Link
+                href={item.href}
+                onClick={onNavigate}
+                className={`block px-4 py-2.5 rounded-xl text-sm transition-colors ${
+                  isActive
+                    ? "bg-[#122911] text-white font-semibold"
+                    : "text-[#1E221D] hover:bg-[#F3F2EE] font-medium"
+                }`}
+              >
+                {item.label}
+              </Link>
+            </li>
+          );
+        }
+
+        const isExpanded =
+          Object.prototype.hasOwnProperty.call(expandedMap, idx)
+            ? expandedMap[idx]
+            : hasActiveChild;
+        const isPlaceholder = String(item.href || "").trim() === "#";
 
         return (
           <li key={`${item.href}-${idx}`}>
-            <Link
-              href={item.href}
-              onClick={onNavigate}
-              className={`block px-4 py-2.5 rounded-xl text-sm transition-colors ${
+            <div
+              className={`flex items-center justify-between rounded-xl transition-colors ${
                 isActive
                   ? "bg-[#122911] text-white font-semibold"
                   : "text-[#1E221D] hover:bg-[#F3F2EE] font-medium"
               }`}
             >
-              {item.label}
-            </Link>
+              {isPlaceholder ? (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(idx, isExpanded)}
+                  aria-expanded={isExpanded}
+                  className="flex-1 text-left px-4 py-2.5 text-sm cursor-pointer"
+                >
+                  {item.label}
+                </button>
+              ) : (
+                <Link
+                  href={item.href}
+                  onClick={onNavigate}
+                  className="flex-1 px-4 py-2.5 text-sm"
+                >
+                  {item.label}
+                </Link>
+              )}
+              <button
+                type="button"
+                aria-label={`Toggle ${item.label} submenu`}
+                aria-expanded={isExpanded}
+                onClick={() => toggleGroup(idx, isExpanded)}
+                className="px-3 py-2.5 cursor-pointer shrink-0"
+              >
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isExpanded ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            </div>
+
+            {isExpanded && (
+              <ul className="ml-3 pl-3 mt-1 space-y-1 border-l-2 border-[#E5A93D]/60">
+                {children.map((child, cIdx) => {
+                  const childActive = isNavItemActive(
+                    child.href,
+                    pathname,
+                    searchParams
+                  );
+                  return (
+                    <li key={`${child.href}-${cIdx}`}>
+                      <Link
+                        href={child.href}
+                        onClick={onNavigate}
+                        className={`block px-3 py-2 rounded-lg text-[13px] transition-colors ${
+                          childActive
+                            ? "bg-[#122911] text-white font-semibold"
+                            : "text-[#3B4039] hover:bg-[#F3F2EE] font-medium"
+                        }`}
+                      >
+                        {child.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </li>
         );
       })}
@@ -389,9 +483,9 @@ const Navbar = () => {
             className="fixed inset-0 bg-black/50"
           />
 
-          <aside className="relative z-10 w-[80%] max-w-xs bg-[#FAF9F5] h-full border-r border-[#E6E2D8] shadow-2xl p-5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#ECE8DF]">
+          <aside className="relative z-10 w-[80%] max-w-xs bg-[#FAF9F5] h-full border-r border-[#E6E2D8] shadow-2xl p-5 flex flex-col justify-between gap-4">
+            <div className="flex flex-col flex-1 min-h-0">
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#ECE8DF] shrink-0">
                 <Link href="/" onClick={() => setOpenMenuPath(null)}>
                   <Image
                     src={logoSrc}
@@ -413,22 +507,24 @@ const Navbar = () => {
                 </button>
               </div>
 
-              <Suspense
-                fallback={
-                  <MobileDrawerNavLinks
+              <div className="flex-1 overflow-y-auto pr-1">
+                <Suspense
+                  fallback={
+                    <MobileDrawerNavLinks
+                      dynamicNavItems={dynamicNavItems}
+                      pathname={pathname}
+                      searchParams={null}
+                      onNavigate={() => setOpenMenuPath(null)}
+                    />
+                  }
+                >
+                  <MobileDrawerNavLinksWithSearchParams
                     dynamicNavItems={dynamicNavItems}
                     pathname={pathname}
-                    searchParams={null}
                     onNavigate={() => setOpenMenuPath(null)}
                   />
-                }
-              >
-                <MobileDrawerNavLinksWithSearchParams
-                  dynamicNavItems={dynamicNavItems}
-                  pathname={pathname}
-                  onNavigate={() => setOpenMenuPath(null)}
-                />
-              </Suspense>
+                </Suspense>
+              </div>
             </div>
 
             <div className="pt-4 border-t border-[#ECE8DF] space-y-2.5 text-xs">

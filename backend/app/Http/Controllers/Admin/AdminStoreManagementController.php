@@ -103,7 +103,7 @@ class AdminStoreManagementController extends Controller
     {
         $pages = CmsPage::orderBy('id')->get();
         $navbar = $this->settings->get('header.navbar', []);
-        $menuHrefs = collect($navbar['nav_items'] ?? [])->pluck('href')->all();
+        $menuHrefs = $this->collectMenuHrefs($navbar['nav_items'] ?? []);
 
         return view('admin.pages', compact('pages', 'menuHrefs'));
     }
@@ -120,11 +120,33 @@ class AdminStoreManagementController extends Controller
     {
         $page = CmsPage::findOrFail($id);
         $navbar = $this->settings->get('header.navbar', []);
-        $inMenu = collect($navbar['nav_items'] ?? [])->contains(
-            fn ($item) => ($item['href'] ?? '') === '/' . $page->slug
-        );
+        $inMenu = in_array('/' . $page->slug, $this->collectMenuHrefs($navbar['nav_items'] ?? []), true);
 
         return view('admin.page-form', compact('page', 'inMenu'));
+    }
+
+    private function collectMenuHrefs(mixed $navItems): array
+    {
+        $hrefs = [];
+        if (!is_array($navItems)) {
+            return $hrefs;
+        }
+        foreach ($navItems as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            if (!empty($item['href'])) {
+                $hrefs[] = (string) $item['href'];
+            }
+            if (!empty($item['children']) && is_array($item['children'])) {
+                foreach ($item['children'] as $child) {
+                    if (is_array($child) && !empty($child['href'])) {
+                        $hrefs[] = (string) $child['href'];
+                    }
+                }
+            }
+        }
+        return $hrefs;
     }
 
     public function pageStore(Request $request): RedirectResponse

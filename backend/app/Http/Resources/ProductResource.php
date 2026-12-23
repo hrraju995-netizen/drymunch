@@ -67,6 +67,7 @@ class ProductResource extends JsonResource
             'tags' => $this->tags ?? [],
             'metrics' => $this->metrics ?? [],
             'image' => $this->image_url,
+            'galleryItems' => $this->storefrontGalleryItems(),
             'stockStatus' => $outOfStock ? 'Out of Stock' : $this->stock_status,
             'outOfStock' => $outOfStock,
             'hasAddedSugar' => !$this->is_sugar_free,

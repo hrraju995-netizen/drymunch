@@ -162,21 +162,44 @@
                 <div class="card">
                     <div class="card-header">
                         <h2>Main Header Navigation Menu</h2>
-                        <span class="badge badge-green">Live Reorder</span>
+                        <div class="inline-form" style="gap:8px;">
+                            <span class="badge badge-amber">Dropdown Submenus Supported</span>
+                            <span class="badge badge-green">Live Reorder</span>
+                        </div>
                     </div>
 
                     <div id="menuPreviewBar" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:#FAF9F5;border:1px solid #E5E0D5;border-radius:12px;margin-bottom:14px;"></div>
 
-                    <div id="headerMenuList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
-                        @foreach ($navItems as $item)
-                            <div class="menu-item-row" style="display:grid;grid-template-columns:auto 1fr 1fr auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid #E5E0D5;border-radius:10px;background:#FAF9F5;">
-                                <div class="inline-form" style="gap:4px;">
-                                    <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, -1)" title="Move up">↑</button>
-                                    <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, 1)" title="Move down">↓</button>
+                    <div id="headerMenuList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+                        @foreach ($navItems as $i => $item)
+                            @php
+                                $itemChildren = is_array($item['children'] ?? null) ? $item['children'] : [];
+                            @endphp
+                            <div class="menu-item-row" style="border:1px solid #E5E0D5;border-radius:12px;background:#FAF9F5;padding:10px;">
+                                <div class="menu-parent-bar" style="display:grid;grid-template-columns:auto 1fr 1fr auto auto;gap:8px;align-items:center;">
+                                    <div class="inline-form" style="gap:4px;">
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, -1)" title="Move up">↑</button>
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, 1)" title="Move down">↓</button>
+                                    </div>
+                                    <input type="text" data-role="nav-label" name="nav_items[{{ $i }}][label]" value="{{ $item['label'] ?? '' }}" placeholder="Menu Label" oninput="refreshMenuTargetsAndPreview()">
+                                    <input type="text" data-role="nav-href" name="nav_items[{{ $i }}][href]" value="{{ $item['href'] ?? '' }}" placeholder="/path or #" oninput="refreshMenuTargetsAndPreview()">
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="addSubmenuItem(this, '', '')" title="Add dropdown submenu item">+ Submenu</button>
+                                    <button type="button" class="btn btn-danger btn-sm" onclick="removeMenuRow(this)" title="Remove menu item">✕</button>
                                 </div>
-                                <input type="text" name="nav_label[]" value="{{ $item['label'] ?? '' }}" placeholder="Menu Label" oninput="refreshMenuPreview()">
-                                <input type="text" name="nav_href[]" value="{{ $item['href'] ?? '' }}" placeholder="/path" oninput="refreshMenuPreview()">
-                                <button type="button" class="btn btn-danger btn-sm" onclick="removeMenuRow(this)">✕</button>
+                                <div class="submenu-list" style="margin-top:8px;margin-left:24px;padding-left:12px;border-left:3px solid #E5A93D;display:{{ !empty($itemChildren) ? 'flex' : 'none' }};flex-direction:column;gap:6px;">
+                                    @foreach ($itemChildren as $j => $child)
+                                        <div class="submenu-item-row" style="display:grid;grid-template-columns:auto auto 1fr 1fr auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid #EFE2CE;border-radius:9px;background:#FFF;">
+                                            <span style="color:#8B5E2B;font-weight:800;font-size:13px;" title="Dropdown child">↳</span>
+                                            <div class="inline-form" style="gap:3px;">
+                                                <button type="button" class="btn btn-outline btn-sm" style="padding:4px 7px;" onclick="moveSubmenuRow(this, -1)" title="Move up">↑</button>
+                                                <button type="button" class="btn btn-outline btn-sm" style="padding:4px 7px;" onclick="moveSubmenuRow(this, 1)" title="Move down">↓</button>
+                                            </div>
+                                            <input type="text" data-role="sub-label" name="nav_items[{{ $i }}][children][{{ $j }}][label]" value="{{ $child['label'] ?? '' }}" placeholder="Submenu Label" oninput="refreshMenuTargetsAndPreview()">
+                                            <input type="text" data-role="sub-href" name="nav_items[{{ $i }}][children][{{ $j }}][href]" value="{{ $child['href'] ?? '' }}" placeholder="/path" oninput="refreshMenuTargetsAndPreview()">
+                                            <button type="button" class="btn btn-danger btn-sm" onclick="removeSubmenuRow(this)" title="Remove submenu item">✕</button>
+                                        </div>
+                                    @endforeach
+                                </div>
                             </div>
                         @endforeach
                     </div>
@@ -201,7 +224,14 @@
                 <div>
                     <div class="card">
                         <h2>Quick Add to Menu</h2>
-                        <p class="help-text" style="margin-bottom:12px;">Click <strong>+ Add</strong> next to any store shortcut, category, sub-category, CMS page, or custom link.</p>
+                        <p class="help-text" style="margin-bottom:10px;">Choose where new links should be inserted — top-level or inside any parent dropdown submenu.</p>
+
+                        <div style="margin-bottom:14px;padding:10px;border:1px solid #EFE2CE;border-radius:10px;background:#FDF6EB;">
+                            <label class="field" for="menuAddTarget" style="color:#8B5E2B;margin-bottom:6px;">Target Menu Position</label>
+                            <select id="menuAddTarget">
+                                <option value="">Top-Level Main Menu</option>
+                            </select>
+                        </div>
 
                         <div style="margin-bottom:14px;">
                             <label class="field">Store Shortcuts</label>
@@ -215,11 +245,22 @@
                         <div style="margin-bottom:14px;">
                             <label class="field">Categories (Top-Level)</label>
                             @if ($categories->isNotEmpty())
-                                <div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;">
+                                <div style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;">
                                     @foreach ($categories as $cat)
-                                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #ECE8DF;border-radius:9px;background:#FAF9F5;font-size:12.5px;">
+                                        @php
+                                            $catSubsPayload = $cat->children->map(fn ($sub) => [
+                                                'label' => $sub->name,
+                                                'href' => '/category?sub=' . $sub->slug,
+                                            ])->values()->toArray();
+                                        @endphp
+                                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border:1px solid #ECE8DF;border-radius:9px;background:#FAF9F5;font-size:12.5px;">
                                             <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>{{ $cat->name }}</strong> <small style="color:#646B61;">/category?cat={{ $cat->slug }}</small></span>
-                                            <button type="button" class="btn btn-outline btn-sm" style="flex-shrink:0;" onclick="addHeaderMenuItem({{ json_encode($cat->name) }}, {{ json_encode('/category?cat=' . $cat->slug) }})">+ Add</button>
+                                            <div class="inline-form" style="gap:4px;flex-shrink:0;">
+                                                <button type="button" class="btn btn-outline btn-sm" onclick="addHeaderMenuItem({{ json_encode($cat->name) }}, {{ json_encode('/category?cat=' . $cat->slug) }})">+ Add</button>
+                                                @if ($cat->children->isNotEmpty())
+                                                    <button type="button" class="btn btn-amber btn-sm" title="Add category with all active sub-categories as dropdown" onclick="addCategoryWithSubs({{ json_encode($cat->name) }}, {{ json_encode('/category?cat=' . $cat->slug) }}, {{ json_encode($catSubsPayload) }})">+ With Subs</button>
+                                                @endif
+                                            </div>
                                         </div>
                                     @endforeach
                                 </div>
@@ -263,7 +304,7 @@
                         <div style="padding-top:12px;border-top:1px solid #EFECE3;">
                             <label class="field">Add Custom Link</label>
                             <input id="customMenuLabel" type="text" placeholder="Label (e.g. Wholesale)" style="margin-bottom:8px;">
-                            <input id="customMenuHref" type="text" placeholder="URL (e.g. /wholesale or https://...)" style="margin-bottom:8px;">
+                            <input id="customMenuHref" type="text" placeholder="URL (e.g. /wholesale or # for dropdown parent)" style="margin-bottom:8px;">
                             <button type="button" class="btn btn-amber btn-sm" style="width:100%;" onclick="addCustomMenuItem()">+ Add Custom Link to Menu</button>
                         </div>
                     </div>
@@ -417,40 +458,142 @@ function escapeMenuAttr(v) {
     return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
-function addHeaderMenuItem(label, href) {
-    const list = document.getElementById('headerMenuList');
-    const targetHref = String(href ?? '').trim();
-    const existingRow = Array.from(list.querySelectorAll('.menu-item-row')).find((r) => {
-        const input = r.querySelector('input[name="nav_href[]"]');
-        return input && input.value.trim() === targetHref;
-    });
-    if (existingRow) {
-        const prevBorder = existingRow.style.borderColor;
-        const prevBg = existingRow.style.background;
-        existingRow.style.borderColor = '#E5A93D';
-        existingRow.style.background = '#FDF6EB';
-        existingRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        existingRow.querySelector('input[name="nav_label[]"]')?.focus();
-        setTimeout(() => {
-            existingRow.style.borderColor = prevBorder || '#E5E0D5';
-            existingRow.style.background = prevBg || '#FAF9F5';
-        }, 1200);
-        return;
-    }
+function flashExistingRow(el, focusSelector) {
+    const prevBorder = el.style.borderColor;
+    const prevBg = el.style.background;
+    el.style.borderColor = '#E5A93D';
+    el.style.background = '#FDF6EB';
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.querySelector(focusSelector)?.focus();
+    setTimeout(() => {
+        el.style.borderColor = prevBorder || '#E5E0D5';
+        el.style.background = prevBg || '#FAF9F5';
+    }, 1200);
+}
+
+function createSubmenuRowEl(label, href) {
+    const row = document.createElement('div');
+    row.className = 'submenu-item-row';
+    row.style.cssText = 'display:grid;grid-template-columns:auto auto 1fr 1fr auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid #EFE2CE;border-radius:9px;background:#FFF;';
+    row.innerHTML = `
+        <span style="color:#8B5E2B;font-weight:800;font-size:13px;" title="Dropdown child">↳</span>
+        <div class="inline-form" style="gap:3px;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding:4px 7px;" onclick="moveSubmenuRow(this, -1)" title="Move up">↑</button>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:4px 7px;" onclick="moveSubmenuRow(this, 1)" title="Move down">↓</button>
+        </div>
+        <input type="text" data-role="sub-label" value="${escapeMenuAttr(label)}" placeholder="Submenu Label" oninput="refreshMenuTargetsAndPreview()">
+        <input type="text" data-role="sub-href" value="${escapeMenuAttr(href)}" placeholder="/path" oninput="refreshMenuTargetsAndPreview()">
+        <button type="button" class="btn btn-danger btn-sm" onclick="removeSubmenuRow(this)" title="Remove submenu item">✕</button>
+    `;
+    return row;
+}
+
+function createParentMenuRowEl(label, href, children = []) {
     const row = document.createElement('div');
     row.className = 'menu-item-row';
-    row.style.cssText = 'display:grid;grid-template-columns:auto 1fr 1fr auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid #E5E0D5;border-radius:10px;background:#FAF9F5;';
+    row.style.cssText = 'border:1px solid #E5E0D5;border-radius:12px;background:#FAF9F5;padding:10px;';
     row.innerHTML = `
-        <div class="inline-form" style="gap:4px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, -1)">↑</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, 1)">↓</button>
+        <div class="menu-parent-bar" style="display:grid;grid-template-columns:auto 1fr 1fr auto auto;gap:8px;align-items:center;">
+            <div class="inline-form" style="gap:4px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, -1)" title="Move up">↑</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="moveMenuRow(this, 1)" title="Move down">↓</button>
+            </div>
+            <input type="text" data-role="nav-label" value="${escapeMenuAttr(label)}" placeholder="Menu Label" oninput="refreshMenuTargetsAndPreview()">
+            <input type="text" data-role="nav-href" value="${escapeMenuAttr(href)}" placeholder="/path or #" oninput="refreshMenuTargetsAndPreview()">
+            <button type="button" class="btn btn-outline btn-sm" onclick="addSubmenuItem(this, '', '')" title="Add dropdown submenu item">+ Submenu</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeMenuRow(this)" title="Remove menu item">✕</button>
         </div>
-        <input type="text" name="nav_label[]" value="${escapeMenuAttr(label)}" placeholder="Menu Label" oninput="refreshMenuPreview()">
-        <input type="text" name="nav_href[]" value="${escapeMenuAttr(href)}" placeholder="/path" oninput="refreshMenuPreview()">
-        <button type="button" class="btn btn-danger btn-sm" onclick="removeMenuRow(this)">✕</button>
+        <div class="submenu-list" style="margin-top:8px;margin-left:24px;padding-left:12px;border-left:3px solid #E5A93D;display:none;flex-direction:column;gap:6px;"></div>
     `;
+    if (Array.isArray(children) && children.length > 0) {
+        const subList = row.querySelector('.submenu-list');
+        subList.style.display = 'flex';
+        children.forEach((c) => {
+            subList.appendChild(createSubmenuRowEl(c.label || '', c.href || ''));
+        });
+    }
+    return row;
+}
+
+function appendChildToParentRow(parentRow, label, href, focusOnAdd = false) {
+    if (!parentRow) return;
+    const subList = parentRow.querySelector('.submenu-list');
+    if (!subList) return;
+    const targetHref = String(href ?? '').trim();
+    if (targetHref !== '') {
+        const existingChild = Array.from(subList.querySelectorAll('.submenu-item-row')).find((r) => {
+            const input = r.querySelector('input[data-role="sub-href"]');
+            return input && input.value.trim() === targetHref;
+        });
+        if (existingChild) {
+            flashExistingRow(existingChild, 'input[data-role="sub-label"]');
+            return;
+        }
+    }
+    subList.style.display = 'flex';
+    const childRow = createSubmenuRowEl(label, href);
+    subList.appendChild(childRow);
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
+    if (focusOnAdd) {
+        childRow.querySelector('input[data-role="sub-label"]')?.focus();
+    }
+}
+
+function addSubmenuItem(btn, label, href) {
+    const parentRow = btn.closest('.menu-item-row');
+    appendChildToParentRow(parentRow, label, href, true);
+}
+
+function addHeaderMenuItem(label, href, forceTopLevel = false) {
+    const list = document.getElementById('headerMenuList');
+    const targetSelect = document.getElementById('menuAddTarget');
+    const targetVal = !forceTopLevel && targetSelect ? targetSelect.value : '';
+
+    if (targetVal !== '') {
+        const parentRows = Array.from(list.querySelectorAll('.menu-item-row'));
+        const parentIdx = parseInt(targetVal, 10);
+        if (!Number.isNaN(parentIdx) && parentRows[parentIdx]) {
+            appendChildToParentRow(parentRows[parentIdx], label, href, false);
+            return parentRows[parentIdx];
+        }
+    }
+
+    const targetHref = String(href ?? '').trim();
+    if (targetHref !== '' && targetHref !== '#') {
+        const existingRow = Array.from(list.querySelectorAll('.menu-item-row')).find((r) => {
+            const input = r.querySelector('input[data-role="nav-href"]');
+            return input && input.value.trim() === targetHref;
+        });
+        if (existingRow) {
+            flashExistingRow(existingRow, 'input[data-role="nav-label"]');
+            return existingRow;
+        }
+    }
+
+    const row = createParentMenuRowEl(label, href);
     list.appendChild(row);
-    refreshMenuPreview();
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
+    return row;
+}
+
+function addCategoryWithSubs(label, href, subs) {
+    const list = document.getElementById('headerMenuList');
+    const targetHref = String(href ?? '').trim();
+    let parentRow = Array.from(list.querySelectorAll('.menu-item-row')).find((r) => {
+        const input = r.querySelector('input[data-role="nav-href"]');
+        return input && input.value.trim() === targetHref;
+    });
+    if (!parentRow) {
+        parentRow = addHeaderMenuItem(label, href, true);
+    }
+    if (Array.isArray(subs)) {
+        subs.forEach((s) => appendChildToParentRow(parentRow, s.label || '', s.href || '', false));
+    }
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
+    parentRow?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function addCustomMenuItem() {
@@ -474,12 +617,56 @@ function moveMenuRow(btn, dir) {
     } else if (dir > 0 && row.nextElementSibling) {
         list.insertBefore(row.nextElementSibling, row);
     }
-    refreshMenuPreview();
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
+}
+
+function moveSubmenuRow(btn, dir) {
+    const row = btn.closest('.submenu-item-row');
+    const list = row?.closest('.submenu-list');
+    if (!row || !list) return;
+    if (dir < 0 && row.previousElementSibling) {
+        list.insertBefore(row, row.previousElementSibling);
+    } else if (dir > 0 && row.nextElementSibling) {
+        list.insertBefore(row.nextElementSibling, row);
+    }
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
 }
 
 function removeMenuRow(btn) {
-    btn.closest('.menu-item-row').remove();
-    refreshMenuPreview();
+    btn.closest('.menu-item-row')?.remove();
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
+}
+
+function removeSubmenuRow(btn) {
+    const row = btn.closest('.submenu-item-row');
+    const subList = row?.closest('.submenu-list');
+    row?.remove();
+    if (subList && subList.querySelectorAll('.submenu-item-row').length === 0) {
+        subList.style.display = 'none';
+    }
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
+}
+
+function reindexMenuInputs() {
+    const rows = document.querySelectorAll('#headerMenuList .menu-item-row');
+    rows.forEach((row, i) => {
+        const pLabel = row.querySelector('input[data-role="nav-label"]');
+        const pHref = row.querySelector('input[data-role="nav-href"]');
+        if (pLabel) pLabel.name = `nav_items[${i}][label]`;
+        if (pHref) pHref.name = `nav_items[${i}][href]`;
+
+        const subRows = row.querySelectorAll('.submenu-item-row');
+        subRows.forEach((subRow, j) => {
+            const cLabel = subRow.querySelector('input[data-role="sub-label"]');
+            const cHref = subRow.querySelector('input[data-role="sub-href"]');
+            if (cLabel) cLabel.name = `nav_items[${i}][children][${j}][label]`;
+            if (cHref) cHref.name = `nav_items[${i}][children][${j}][href]`;
+        });
+    });
 }
 
 function addFooterLinkRow(label, href) {
@@ -508,24 +695,50 @@ function addQuickLinkRow(label, href) {
     list.appendChild(row);
 }
 
-function refreshMenuPreview() {
+function refreshMenuTargetsAndPreview() {
+    const rows = Array.from(document.querySelectorAll('#headerMenuList .menu-item-row'));
+    const targetSelect = document.getElementById('menuAddTarget');
+    if (targetSelect) {
+        const prevVal = targetSelect.value;
+        targetSelect.innerHTML = '<option value="">Top-Level Main Menu</option>';
+        rows.forEach((r, idx) => {
+            const label = r.querySelector('input[data-role="nav-label"]')?.value?.trim() || `Item #${idx + 1}`;
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            opt.textContent = `Dropdown under: ${label}`;
+            targetSelect.appendChild(opt);
+        });
+        if (prevVal !== '' && Number(prevVal) < rows.length) {
+            targetSelect.value = prevVal;
+        }
+    }
+
     const preview = document.getElementById('menuPreviewBar');
     if (!preview) return;
-    const rows = document.querySelectorAll('#headerMenuList .menu-item-row');
     preview.innerHTML = '';
     rows.forEach((r, idx) => {
-        const label = r.querySelector('input[name="nav_label[]"]')?.value?.trim();
+        const label = r.querySelector('input[data-role="nav-label"]')?.value?.trim();
         if (!label) return;
+        const childLabels = Array.from(r.querySelectorAll('.submenu-item-row input[data-role="sub-label"]'))
+            .map((inp) => inp.value.trim())
+            .filter(Boolean);
         const pill = document.createElement('span');
         pill.style.cssText = idx === 0
-            ? 'padding:5px 12px;border-radius:8px;background:#122911;color:#FFF;font-size:12px;font-weight:700;'
-            : 'padding:5px 12px;border-radius:8px;background:#FFF;border:1px solid #E5E0D5;color:#122911;font-size:12px;font-weight:600;';
-        pill.textContent = label;
+            ? 'display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:8px;background:#122911;color:#FFF;font-size:12px;font-weight:700;'
+            : 'display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:8px;background:#FFF;border:1px solid #E5E0D5;color:#122911;font-size:12px;font-weight:600;';
+        pill.textContent = childLabels.length > 0 ? `${label} ▾ (${childLabels.length})` : label;
+        if (childLabels.length > 0) {
+            pill.title = `Dropdown: ${childLabels.join(', ')}`;
+        }
         preview.appendChild(pill);
     });
 }
 
-document.addEventListener('DOMContentLoaded', refreshMenuPreview);
+document.addEventListener('DOMContentLoaded', () => {
+    reindexMenuInputs();
+    refreshMenuTargetsAndPreview();
+    document.querySelector('form[action*="header-footer"]')?.addEventListener('submit', reindexMenuInputs);
+});
 </script>
 @endpush
 @endsection
